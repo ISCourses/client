@@ -13,6 +13,13 @@ import AdminSidebar from '@/components/AdminSidebar'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
 import { cmsPagePath } from '@/lib/cms'
+import {
+  ClearStoredSecretsButton,
+  SecretStatus,
+  SecretStatusRow,
+  SecretsHelp,
+  TestEmailForm,
+} from '@/components/admin/ServerSecrets'
 
 interface Settings {
   siteName: string
@@ -30,22 +37,16 @@ interface Settings {
     linkedin: string
     youtube: string
   }
+  // SMTP connection details and secret keys live in the server environment, not here
   emailSettings: {
     fromEmail: string
     fromName: string
-    smtpHost: string
-    smtpPort: number
-    smtpUser: string
-    smtpPassword: string
-    smtpSecure: boolean
   }
   paymentSettings: {
     currency: string
     currencySymbol: string
     stripePublicKey: string
-    stripeSecretKey: string
     paypalClientId: string
-    paypalSecret: string
   }
   generalSettings: {
     timezone: string
@@ -132,6 +133,7 @@ export default function AdminSettingsPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [secretStatus, setSecretStatus] = useState<SecretStatus | null>(null)
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploadingLogo, setUploadingLogo] = useState(false)
@@ -169,6 +171,7 @@ export default function AdminSettingsPage() {
       setLoadingSettings(true)
       const response = await api.get('/settings/admin/all')
       const data = response.data
+      setSecretStatus(data.secretStatus || null)
       // Ensure all nested objects have default values
       setSettings({
         siteName: data.siteName || '',
@@ -188,20 +191,13 @@ export default function AdminSettingsPage() {
         },
         emailSettings: {
           fromEmail: data.emailSettings?.fromEmail || '',
-          fromName: data.emailSettings?.fromName || 'NOI LMS',
-          smtpHost: data.emailSettings?.smtpHost || '',
-          smtpPort: data.emailSettings?.smtpPort || 587,
-          smtpUser: data.emailSettings?.smtpUser || '',
-          smtpPassword: data.emailSettings?.smtpPassword || '',
-          smtpSecure: data.emailSettings?.smtpSecure || false
+          fromName: data.emailSettings?.fromName || 'NOI LMS'
         },
         paymentSettings: {
           currency: data.paymentSettings?.currency || 'USD',
           currencySymbol: data.paymentSettings?.currencySymbol || '$',
           stripePublicKey: data.paymentSettings?.stripePublicKey || '',
-          stripeSecretKey: data.paymentSettings?.stripeSecretKey || '',
-          paypalClientId: data.paymentSettings?.paypalClientId || '',
-          paypalSecret: data.paymentSettings?.paypalSecret || ''
+          paypalClientId: data.paymentSettings?.paypalClientId || ''
         },
         generalSettings: {
           timezone: data.generalSettings?.timezone || 'UTC',
@@ -242,7 +238,8 @@ export default function AdminSettingsPage() {
           message: data.maintenanceMode?.message || 'We are currently performing maintenance. Please check back soon.'
         },
         registrationSettings: {
-          requireEmailVerification: data.registrationSettings?.requireEmailVerification || false,
+          // Matches the server, which treats a missing value as on
+          requireEmailVerification: data.registrationSettings?.requireEmailVerification !== false,
           allowSocialLogin: data.registrationSettings?.allowSocialLogin || false,
           minPasswordLength: data.registrationSettings?.minPasswordLength || 6,
           requireStrongPassword: data.registrationSettings?.requireStrongPassword || false
@@ -1651,7 +1648,7 @@ export default function AdminSettingsPage() {
               <CardHeader>
                 <CardTitle className="text-gray-900">Email Configuration</CardTitle>
                 <CardDescription className="text-gray-600">
-                  SMTP settings for sending emails
+                  Who emails come from. The email server login is kept in DigitalOcean.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -1664,8 +1661,12 @@ export default function AdminSettingsPage() {
                       type="email"
                       value={settings.emailSettings?.fromEmail || ''}
                       onChange={(e) => updateField('emailSettings.fromEmail', e.target.value)}
+                      placeholder="no-reply@yourdomain.com"
                       className="bg-white border-gray-300 text-gray-900"
                     />
+                    <p className="mt-1 text-xs text-gray-500">
+                      Must use a domain you&apos;ve verified with your email provider (e.g. Resend).
+                    </p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-900 mb-2">
@@ -1677,59 +1678,15 @@ export default function AdminSettingsPage() {
                       className="bg-white border-gray-300 text-gray-900"
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      SMTP Host
-                    </label>
-                    <Input
-                      value={settings.emailSettings?.smtpHost || ''}
-                      onChange={(e) => updateField('emailSettings.smtpHost', e.target.value)}
-                      placeholder="smtp.gmail.com"
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      SMTP Port
-                    </label>
-                    <Input
-                      type="number"
-                      value={settings.emailSettings?.smtpPort || 587}
-                      onChange={(e) => updateField('emailSettings.smtpPort', parseInt(e.target.value))}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      SMTP Username
-                    </label>
-                    <Input
-                      value={settings.emailSettings?.smtpUser || ''}
-                      onChange={(e) => updateField('emailSettings.smtpUser', e.target.value)}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      SMTP Password
-                    </label>
-                    <Input
-                      type="password"
-                      value={settings.emailSettings?.smtpPassword || ''}
-                      onChange={(e) => updateField('emailSettings.smtpPassword', e.target.value)}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    checked={settings.emailSettings?.smtpSecure || false}
-                    onChange={(e) => updateField('emailSettings.smtpSecure', e.target.checked)}
-                    className="rounded border-gray-300 bg-white text-gray-900 focus:ring-red-500"
-                  />
-                  <label className="text-gray-900">Use SSL/TLS</label>
-                </div>
+                <SecretsHelp />
+                <SecretStatusRow
+                  label="Email server (SMTP)"
+                  status={secretStatus?.email}
+                  envNames={['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD']}
+                />
+                <TestEmailForm defaultTo={user?.email} />
+                <ClearStoredSecretsButton status={secretStatus} onDone={setSecretStatus} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -1774,17 +1731,6 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-900 mb-2">
-                      Stripe Secret Key
-                    </label>
-                    <Input
-                      type="password"
-                      value={settings.paymentSettings?.stripeSecretKey || ''}
-                      onChange={(e) => updateField('paymentSettings.stripeSecretKey', e.target.value)}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
                       PayPal Client ID
                     </label>
                     <Input
@@ -1793,18 +1739,11 @@ export default function AdminSettingsPage() {
                       className="bg-white border-gray-300 text-gray-900"
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      PayPal Secret
-                    </label>
-                    <Input
-                      type="password"
-                      value={settings.paymentSettings?.paypalSecret || ''}
-                      onChange={(e) => updateField('paymentSettings.paypalSecret', e.target.value)}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
                 </div>
+                <SecretsHelp />
+                <SecretStatusRow label="Stripe secret key" status={secretStatus?.stripe} envNames={['STRIPE_SECRET_KEY']} />
+                <SecretStatusRow label="PayPal secret" status={secretStatus?.paypal} envNames={['PAYPAL_CLIENT_SECRET']} />
+                <ClearStoredSecretsButton status={secretStatus} onDone={setSecretStatus} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -1990,18 +1929,6 @@ export default function AdminSettingsPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <div>
-                      <label className="text-gray-900 font-medium">Email Verification</label>
-                      <p className="text-sm text-gray-600">Require email verification for new users</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={settings.features?.enableEmailVerification || false}
-                      onChange={(e) => updateField('features.enableEmailVerification', e.target.checked)}
-                      className="rounded border-gray-300 bg-white text-gray-900 focus:ring-red-500"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
                       <label className="text-gray-900 font-medium">Comments</label>
                       <p className="text-sm text-gray-600">Enable comments on courses and blogs</p>
                     </div>
@@ -2080,6 +2007,15 @@ export default function AdminSettingsPage() {
                     />
                     <label className="text-gray-900">Require Email Verification</label>
                   </div>
+                  <p className="text-xs text-gray-500 -mt-2 ml-6">
+                    New members must enter a 6-digit code sent to their email. Only applies once email is set up (see the
+                    Email tab); unverified accounts are deleted after 7 days.
+                  </p>
+                  <SecretStatusRow
+                    label="Human check on sign-up, contact and donate forms (Cloudflare Turnstile)"
+                    status={secretStatus?.turnstile}
+                    envNames={['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']}
+                  />
                   <div className="flex items-center space-x-2">
                     <input
                       type="checkbox"

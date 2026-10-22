@@ -17,13 +17,80 @@ interface AuthContextType {
   user: User | null
   loading: boolean
   login: (email: string, password: string) => Promise<User>
-  register: (name: string, email: string, password: string) => Promise<void>
+  register: (name: string, email: string, password: string) => Promise<{ requiresVerification: boolean; email: string }>
+  completeLogin: (token: string, userData: User) => void
   logout: () => void
   updateUser: (userData: Partial<User>) => void
   refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+// Save the login token as a cookie, trying progressively simpler options
+function saveTokenCookie(token: string) {
+  let cookieSet = false
+  
+  // Method 1: Try with all options
+  try {
+    Cookies.set('token', token, { 
+      expires: 7,
+      sameSite: 'lax' as const,
+      path: '/'
+    })
+    cookieSet = !!Cookies.get('token')
+  } catch (e) {
+    console.warn('Failed to set cookie with options:', e)
+  }
+  
+  // Method 2: Try without sameSite if first method failed
+  if (!cookieSet) {
+    try {
+      Cookies.set('token', token, { 
+        expires: 7,
+        path: '/'
+      })
+      cookieSet = !!Cookies.get('token')
+    } catch (e) {
+      console.warn('Failed to set cookie without sameSite:', e)
+    }
+  }
+  
+  // Method 3: Try with minimal options
+  if (!cookieSet) {
+    try {
+      Cookies.set('token', token, { expires: 7 })
+      cookieSet = !!Cookies.get('token')
+    } catch (e) {
+      console.warn('Failed to set cookie with minimal options:', e)
+    }
+  }
+  
+  // Method 4: Try using document.cookie directly as last resort
+  if (!cookieSet && typeof document !== 'undefined') {
+    try {
+      const expiryDate = new Date()
+      expiryDate.setTime(expiryDate.getTime() + (7 * 24 * 60 * 60 * 1000))
+      document.cookie = `token=${token}; expires=${expiryDate.toUTCString()}; path=/`
+      cookieSet = !!document.cookie.match(/token=([^;]+)/)
+    } catch (e) {
+      console.error('Failed to set cookie using document.cookie:', e)
+    }
+  }
+  
+  if (!cookieSet) {
+    console.error('All methods to set cookie failed. Token:', token ? 'exists' : 'missing')
+  }
+}
+
+// Thrown by login when the account still needs its email verification code
+export class VerificationRequiredError extends Error {
+  email: string
+  constructor(email: string, message?: string) {
+    super(message || 'Please confirm your email first.')
+    this.name = 'VerificationRequiredError'
+    this.email = email
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -66,138 +133,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Store the token and user after a successful login, sign-up, or email verification
+  const completeLogin = (token: string, userData: User) => {
+    saveTokenCookie(token)
+    setUser(userData)
+    setLoading(false) // Set loading to false since we have the user
+    setIsInitialized(true) // Mark as initialized so we don't refetch
+  }
+
   const login = async (email: string, password: string) => {
     try {
       const response = await api.post('/auth/login', { email, password })
       const { token, user: userData } = response.data
-      
-      // Try multiple methods to set the cookie
-      let cookieSet = false
-      
-      // Method 1: Try with all options
-      try {
-        Cookies.set('token', token, { 
-          expires: 7,
-          sameSite: 'lax' as const,
-          path: '/'
-        })
-        cookieSet = !!Cookies.get('token')
-      } catch (e) {
-        console.warn('Failed to set cookie with options:', e)
-      }
-      
-      // Method 2: Try without sameSite if first method failed
-      if (!cookieSet) {
-        try {
-          Cookies.set('token', token, { 
-            expires: 7,
-            path: '/'
-          })
-          cookieSet = !!Cookies.get('token')
-        } catch (e) {
-          console.warn('Failed to set cookie without sameSite:', e)
-        }
-      }
-      
-      // Method 3: Try with minimal options
-      if (!cookieSet) {
-        try {
-          Cookies.set('token', token, { expires: 7 })
-          cookieSet = !!Cookies.get('token')
-        } catch (e) {
-          console.warn('Failed to set cookie with minimal options:', e)
-        }
-      }
-      
-      // Method 4: Try using document.cookie directly as last resort
-      if (!cookieSet && typeof document !== 'undefined') {
-        try {
-          const expiryDate = new Date()
-          expiryDate.setTime(expiryDate.getTime() + (7 * 24 * 60 * 60 * 1000))
-          document.cookie = `token=${token}; expires=${expiryDate.toUTCString()}; path=/`
-          cookieSet = !!document.cookie.match(/token=([^;]+)/)
-        } catch (e) {
-          console.error('Failed to set cookie using document.cookie:', e)
-        }
-      }
-      
-      if (!cookieSet) {
-        console.error('All methods to set cookie failed. Token:', token ? 'exists' : 'missing')
-      }
-      
-      // Set user immediately after login - don't wait for fetchUser
-      setUser(userData)
-      setLoading(false) // Set loading to false since we have the user
-      setIsInitialized(true) // Mark as initialized so we don't refetch
+      completeLogin(token, userData)
       return userData // Return user data for redirect logic
     } catch (error: any) {
-      throw new Error(error.response?.data?.message || 'Login failed')
+      const data = error.response?.data
+      if (data?.requiresVerification) {
+        throw new VerificationRequiredError(data.email || email, data.message)
+      }
+      throw new Error(data?.message || 'Login failed')
     }
   }
 
   const register = async (name: string, email: string, password: string) => {
     try {
       const response = await api.post('/auth/register', { name, email, password })
+      if (response.data.requiresVerification) {
+        return { requiresVerification: true, email: response.data.email as string }
+      }
       const { token, user: userData } = response.data
-      
-      // Try multiple methods to set the cookie (same as login)
-      let cookieSet = false
-      
-      // Method 1: Try with all options
-      try {
-        Cookies.set('token', token, { 
-          expires: 7,
-          sameSite: 'lax' as const,
-          path: '/'
-        })
-        cookieSet = !!Cookies.get('token')
-      } catch (e) {
-        console.warn('Failed to set cookie with options:', e)
-      }
-      
-      // Method 2: Try without sameSite if first method failed
-      if (!cookieSet) {
-        try {
-          Cookies.set('token', token, { 
-            expires: 7,
-            path: '/'
-          })
-          cookieSet = !!Cookies.get('token')
-        } catch (e) {
-          console.warn('Failed to set cookie without sameSite:', e)
-        }
-      }
-      
-      // Method 3: Try with minimal options
-      if (!cookieSet) {
-        try {
-          Cookies.set('token', token, { expires: 7 })
-          cookieSet = !!Cookies.get('token')
-        } catch (e) {
-          console.warn('Failed to set cookie with minimal options:', e)
-        }
-      }
-      
-      // Method 4: Try using document.cookie directly as last resort
-      if (!cookieSet && typeof document !== 'undefined') {
-        try {
-          const expiryDate = new Date()
-          expiryDate.setTime(expiryDate.getTime() + (7 * 24 * 60 * 60 * 1000))
-          document.cookie = `token=${token}; expires=${expiryDate.toUTCString()}; path=/`
-          cookieSet = !!document.cookie.match(/token=([^;]+)/)
-        } catch (e) {
-          console.error('Failed to set cookie using document.cookie:', e)
-        }
-      }
-      
-      if (!cookieSet) {
-        console.error('All methods to set cookie failed. Token:', token ? 'exists' : 'missing')
-      }
-      
-      // Set user immediately after registration - don't wait for fetchUser
-      setUser(userData)
-      setLoading(false) // Set loading to false since we have the user
-      setIsInitialized(true) // Mark as initialized so we don't refetch
+      completeLogin(token, userData)
+      return { requiresVerification: false, email }
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Registration failed')
     }
@@ -228,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       login,
       register,
+      completeLogin,
       logout,
       updateUser,
       refreshUser

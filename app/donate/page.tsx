@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import api from '@/lib/api'
+import { HoneypotField, TurnstileWidget, useTurnstileSiteKey, HONEYPOT_FIELD } from '@/components/SpamProtection'
 import toast from 'react-hot-toast'
 import { Heart, Loader2 } from 'lucide-react'
 
@@ -14,6 +15,10 @@ const PRESET_AMOUNTS = [25, 50, 100]
 
 export default function DonatePage() {
   const [submitting, setSubmitting] = useState(false)
+  const [honeypot, setHoneypot] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const turnstileEnabled = !!useTurnstileSiteKey()
   const [submitted, setSubmitted] = useState(false)
   const [selectedAmount, setSelectedAmount] = useState<number | 'other'>(25)
   const [customAmount, setCustomAmount] = useState('')
@@ -43,15 +48,23 @@ export default function DonatePage() {
       toast.error('Please enter a valid donation amount')
       return
     }
+    if (turnstileEnabled && !turnstileToken) {
+      toast.error('Please complete the human check above the button.')
+      return
+    }
     setSubmitting(true)
     try {
       await api.post('/form-submissions/donate', {
         ...form,
-        donationAmount: amount
+        donationAmount: amount,
+        [HONEYPOT_FIELD]: honeypot,
+        turnstileToken
       })
       setSubmitted(true)
       toast.success('Thank you for your generosity!')
     } catch (err: any) {
+      // Each human-check token works once; get a fresh one for the next try
+      setTurnstileReset((n) => n + 1)
       toast.error(err.response?.data?.message || 'Failed to submit donation')
     } finally {
       setSubmitting(false)
@@ -198,6 +211,8 @@ export default function DonatePage() {
                   )}
                 </div>
 
+                <HoneypotField value={honeypot} onChange={setHoneypot} />
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileReset} />
                 <Button type="submit" disabled={submitting} className="w-full bg-red-600 hover:bg-red-700 text-white">
                   {submitting ? (
                     <>

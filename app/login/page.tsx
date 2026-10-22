@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth, VerificationRequiredError } from '@/contexts/AuthContext'
 import { BookOpen, Eye, EyeOff, LogIn, Mail, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Navbar from '@/components/Navbar'
@@ -42,6 +42,11 @@ export default function LoginPage() {
         router.push('/')
       }
     } catch (error: any) {
+      if (error instanceof VerificationRequiredError) {
+        toast(error.message)
+        router.push(`/verify-email?email=${encodeURIComponent(error.email)}`)
+        return
+      }
       toast.error(error.message)
     } finally {
       setLoading(false)
