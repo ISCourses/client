@@ -13,6 +13,7 @@ import Link from 'next/link'
 import AdminSidebar from '@/components/AdminSidebar'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
+import { isSuspiciousEmail } from '@/lib/email-flags'
 
 interface User {
   _id: string
@@ -31,7 +32,7 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
-  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified'>('all')
+  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified' | 'suspicious'>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   useEffect(() => {
@@ -59,7 +60,9 @@ export default function AdminUsersPage() {
         )
       }
 
-      if (verifiedFilter !== 'all') {
+      if (verifiedFilter === 'suspicious') {
+        filteredUsers = filteredUsers.filter((u: User) => isSuspiciousEmail(u.email))
+      } else if (verifiedFilter !== 'all') {
         const wantPending = verifiedFilter === 'unverified'
         filteredUsers = filteredUsers.filter((u: User) => !!u.emailVerificationPending === wantPending)
       }
@@ -188,6 +191,7 @@ export default function AdminUsersPage() {
             <option value="all">All users</option>
             <option value="verified">Verified</option>
             <option value="unverified">Not verified</option>
+            <option value="suspicious">Suspicious emails</option>
           </select>
         </div>
 
@@ -258,7 +262,19 @@ export default function AdminUsersPage() {
                         />
                       </TableCell>
                       <TableCell className="font-medium text-gray-900">{userData.name}</TableCell>
-                      <TableCell className="text-gray-600">{userData.email}</TableCell>
+                      <TableCell className="text-gray-600">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{userData.email}</span>
+                          {isSuspiciousEmail(userData.email) && (
+                            <Badge
+                              className="bg-orange-100 text-orange-800 hover:bg-orange-100"
+                              title="Gmail address with 3+ dots or a + tag, common in spam sign-ups. Real people use these too, so review before deleting."
+                            >
+                              Suspicious
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         {userData.emailVerificationPending ? (
                           <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Not verified</Badge>
