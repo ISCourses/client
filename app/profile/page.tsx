@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { BookOpen, Trophy, Clock, User, Edit3, Receipt } from 'lucide-react'
+import { BookOpen, Trophy, Clock, User, Edit3, Receipt, Package } from 'lucide-react'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
@@ -195,7 +195,7 @@ export default function ProfilePage() {
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
               <Card>
                 <CardContent className="p-6">
                   <div className="flex items-center space-x-3">
@@ -203,6 +203,18 @@ export default function ProfilePage() {
                     <div>
                       <p className="text-2xl font-bold">{profile?.enrolledCourses?.length || 0}</p>
                       <p className="text-sm text-gray-600">Enrolled Courses</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => router.push('/orders')}>
+                <CardContent className="p-6">
+                  <div className="flex items-center space-x-3">
+                    <Package className="h-8 w-8 text-red-600" />
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">My orders</p>
+                      <p className="text-xs text-gray-600">Products and shipping</p>
                     </div>
                   </div>
                 </CardContent>

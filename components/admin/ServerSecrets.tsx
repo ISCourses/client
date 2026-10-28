@@ -12,6 +12,7 @@ export type SecretSource = 'server' | 'database' | 'missing'
 export type SecretStatus = {
   email: SecretSource
   stripe: SecretSource
+  stripeWebhook?: SecretSource
   paypal: SecretSource
   turnstile: SecretSource
 }

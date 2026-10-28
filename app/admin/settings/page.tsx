@@ -48,6 +48,12 @@ interface Settings {
     stripePublicKey: string
     paypalClientId: string
   }
+  // Shipping for printed products (charged once per order)
+  shippingSettings: {
+    mode: 'free' | 'flat'
+    flatRate: number
+    allowedCountries: string[]
+  }
   generalSettings: {
     timezone: string
     language: string
@@ -198,6 +204,13 @@ export default function AdminSettingsPage() {
           currencySymbol: data.paymentSettings?.currencySymbol || '$',
           stripePublicKey: data.paymentSettings?.stripePublicKey || '',
           paypalClientId: data.paymentSettings?.paypalClientId || ''
+        },
+        shippingSettings: {
+          mode: data.shippingSettings?.mode === 'flat' ? 'flat' : 'free',
+          flatRate: Number(data.shippingSettings?.flatRate) || 0,
+          allowedCountries: Array.isArray(data.shippingSettings?.allowedCountries) && data.shippingSettings.allowedCountries.length
+            ? data.shippingSettings.allowedCountries
+            : ['US']
         },
         generalSettings: {
           timezone: data.generalSettings?.timezone || 'UTC',
@@ -493,6 +506,7 @@ export default function AdminSettingsPage() {
             <TabsTrigger value="contact">Contact</TabsTrigger>
             <TabsTrigger value="email">Email</TabsTrigger>
             <TabsTrigger value="payment">Payment</TabsTrigger>
+            <TabsTrigger value="shipping">Shipping</TabsTrigger>
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="features">Features</TabsTrigger>
             <TabsTrigger value="registration">Registration</TabsTrigger>
@@ -1693,6 +1707,9 @@ export default function AdminSettingsPage() {
 
           {/* Payment Settings */}
           <TabsContent value="payment" className="space-y-6">
+            <div role="note" className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-900">
+              Payments will be managed elsewhere for security.
+            </div>
             <Card className="bg-white border-gray-200">
               <CardHeader>
                 <CardTitle className="text-gray-900">Payment Configuration</CardTitle>
@@ -1742,8 +1759,78 @@ export default function AdminSettingsPage() {
                 </div>
                 <SecretsHelp />
                 <SecretStatusRow label="Stripe secret key" status={secretStatus?.stripe} envNames={['STRIPE_SECRET_KEY']} />
+                <SecretStatusRow
+                  label="Stripe payment notifications (webhook)"
+                  status={secretStatus?.stripeWebhook}
+                  envNames={['STRIPE_WEBHOOK_SECRET']}
+                />
                 <SecretStatusRow label="PayPal secret" status={secretStatus?.paypal} envNames={['PAYPAL_CLIENT_SECRET']} />
                 <ClearStoredSecretsButton status={secretStatus} onDone={setSecretStatus} />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Shipping Settings */}
+          <TabsContent value="shipping" className="space-y-6">
+            <Card className="bg-white border-gray-200">
+              <CardHeader>
+                <CardTitle className="text-gray-900">Shipping</CardTitle>
+                <CardDescription className="text-gray-600">
+                  Applies to printed products. Charged once per order, whatever the quantity. Buyers enter their address on
+                  Stripe&apos;s checkout page.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-gray-900">
+                    <input
+                      type="radio"
+                      name="shipping-mode"
+                      checked={settings.shippingSettings?.mode !== 'flat'}
+                      onChange={() => updateField('shippingSettings.mode', 'free')}
+                    />
+                    Free shipping
+                  </label>
+                  <label className="flex items-center gap-2 text-gray-900">
+                    <input
+                      type="radio"
+                      name="shipping-mode"
+                      checked={settings.shippingSettings?.mode === 'flat'}
+                      onChange={() => updateField('shippingSettings.mode', 'flat')}
+                    />
+                    Flat rate per order
+                  </label>
+                </div>
+                {settings.shippingSettings?.mode === 'flat' && (
+                  <div className="max-w-xs">
+                    <label className="block text-sm font-medium text-gray-900 mb-2">Flat rate ($)</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={settings.shippingSettings?.flatRate ?? 0}
+                      onChange={(e) => updateField('shippingSettings.flatRate', Math.max(0, Number(e.target.value) || 0))}
+                      className="bg-white border-gray-300 text-gray-900"
+                    />
+                  </div>
+                )}
+                <div className="max-w-md">
+                  <label className="block text-sm font-medium text-gray-900 mb-2">Ship to countries</label>
+                  <Input
+                    value={(settings.shippingSettings?.allowedCountries || ['US']).join(', ')}
+                    onChange={(e) =>
+                      updateField(
+                        'shippingSettings.allowedCountries',
+                        e.target.value.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean)
+                      )
+                    }
+                    placeholder="US"
+                    className="bg-white border-gray-300 text-gray-900"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Two-letter country codes separated by commas, e.g. <code>US</code> or <code>US, CA</code>.
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

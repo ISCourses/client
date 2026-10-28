@@ -19,7 +19,8 @@ import {
   ClipboardCheck,
   LayoutTemplate,
   MessageSquare,
-  ClipboardList
+  ClipboardList,
+  Package
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -63,6 +64,11 @@ const menuItems = [
     title: "Analytics",
     url: "/admin/analytics",
     icon: BarChart3,
+  },
+  {
+    title: "Orders",
+    url: "/admin/orders",
+    icon: Package,
   },
   {
     title: "Transactions",

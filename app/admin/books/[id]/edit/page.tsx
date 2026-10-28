@@ -28,6 +28,7 @@ interface BookForm {
   publisher: string
   publicationYear: number | ''
   coverImage: string
+  productType: 'digital' | 'physical'
   pdfFile: string
   tags: string
   isPublished: boolean
@@ -57,6 +58,7 @@ export default function EditBookPage() {
     watch
   } = useForm<BookForm>({
     defaultValues: {
+      productType: 'digital',
       currency: 'USD',
       language: 'English',
       isPublished: false,
@@ -94,6 +96,7 @@ export default function EditBookPage() {
         publisher: book.publisher || '',
         publicationYear: book.publicationYear || '',
         coverImage: book.coverImage || '',
+        productType: book.productType || 'digital',
         pdfFile: book.pdfFile || '',
         tags: book.tags?.join(', ') || '',
         isPublished: book.isPublished || false,
@@ -157,7 +160,7 @@ export default function EditBookPage() {
       const formData = new FormData()
       formData.append('pdf', file)
 
-      const response = await api.post('/upload/pdf', formData)
+      const response = await api.post('/upload/pdf?purpose=product', formData)
       setPdfFile(response.data.url)
       toast.success('PDF uploaded successfully!')
     } catch (error: any) {
@@ -168,6 +171,18 @@ export default function EditBookPage() {
       if (pdfInputRef.current) {
         pdfInputRef.current.value = ''
       }
+    }
+  }
+
+  // Product PDFs are private, so preview through a short-lived link (saved PDFs only)
+  const previewPdf = async () => {
+    const newWindow = window.open('', '_blank')
+    try {
+      const response = await api.get(`/books/${bookId}/download`)
+      if (newWindow) newWindow.location.href = response.data.url
+    } catch (error: any) {
+      newWindow?.close()
+      toast.error(error.response?.data?.message || 'Save the product first, then preview the PDF')
     }
   }
 
@@ -293,6 +308,24 @@ export default function EditBookPage() {
                 )}
               </div>
 
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  Product type *
+                </label>
+                <select
+                  {...register('productType')}
+                  className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="digital">Digital (PDF download)</option>
+                  <option value="physical">Printed book (shipped to the buyer)</option>
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  {watch('productType') === 'physical'
+                    ? 'Buyers enter a shipping address at checkout. Shipping cost is set in Settings → Shipping.'
+                    : 'Buyers download the PDF after paying (free products: after logging in).'}
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
@@ -322,7 +355,12 @@ export default function EditBookPage() {
                   <Input
                     type="number"
                     step="0.01"
-                    {...register('price', { required: 'Price is required', min: 0 })}
+                    {...register('price', {
+                      required: 'Price is required',
+                      min: 0,
+                      validate: (v, values) =>
+                        values.productType !== 'physical' || Number(v) >= 0.5 || 'Printed books need a price of at least $0.50'
+                    })}
                     placeholder="0.00"
                     className="bg-white border-gray-300 text-gray-900 placeholder-gray-400"
                   />
@@ -482,6 +520,7 @@ export default function EditBookPage() {
                   </div>
                 </div>
 
+                {watch('productType') !== 'physical' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
                     PDF File
@@ -509,14 +548,13 @@ export default function EditBookPage() {
                             <X className="h-4 w-4" />
                           </button>
                         </div>
-                        <a 
-                          href={pdfFile} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={previewPdf}
                           className="text-xs text-blue-600 hover:underline mt-2 block"
                         >
                           View PDF
-                        </a>
+                        </button>
                       </div>
                     ) : (
                       <Button
@@ -558,6 +596,7 @@ export default function EditBookPage() {
                     <p className="mt-1 text-xs text-gray-500">Or enter a URL for the PDF file</p>
                   </div>
                 </div>
+                )}
               </div>
 
               <div>
