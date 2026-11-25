@@ -46,7 +46,6 @@ interface Settings {
     currency: string
     currencySymbol: string
     stripePublicKey: string
-    paypalClientId: string
   }
   // Shipping for printed products (charged once per order)
   shippingSettings: {
@@ -202,8 +201,7 @@ export default function AdminSettingsPage() {
         paymentSettings: {
           currency: data.paymentSettings?.currency || 'USD',
           currencySymbol: data.paymentSettings?.currencySymbol || '$',
-          stripePublicKey: data.paymentSettings?.stripePublicKey || '',
-          paypalClientId: data.paymentSettings?.paypalClientId || ''
+          stripePublicKey: data.paymentSettings?.stripePublicKey || ''
         },
         shippingSettings: {
           mode: data.shippingSettings?.mode === 'flat' ? 'flat' : 'free',
@@ -1746,16 +1744,6 @@ export default function AdminSettingsPage() {
                       className="bg-white border-gray-300 text-gray-900"
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-2">
-                      PayPal Client ID
-                    </label>
-                    <Input
-                      value={settings.paymentSettings?.paypalClientId || ''}
-                      onChange={(e) => updateField('paymentSettings.paypalClientId', e.target.value)}
-                      className="bg-white border-gray-300 text-gray-900"
-                    />
-                  </div>
                 </div>
                 <SecretsHelp />
                 <SecretStatusRow label="Stripe secret key" status={secretStatus?.stripe} envNames={['STRIPE_SECRET_KEY']} />
@@ -1764,7 +1752,6 @@ export default function AdminSettingsPage() {
                   status={secretStatus?.stripeWebhook}
                   envNames={['STRIPE_WEBHOOK_SECRET']}
                 />
-                <SecretStatusRow label="PayPal secret" status={secretStatus?.paypal} envNames={['PAYPAL_CLIENT_SECRET']} />
                 <ClearStoredSecretsButton status={secretStatus} onDone={setSecretStatus} />
               </CardContent>
             </Card>

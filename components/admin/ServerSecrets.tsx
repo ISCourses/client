@@ -13,7 +13,6 @@ export type SecretStatus = {
   email: SecretSource
   stripe: SecretSource
   stripeWebhook?: SecretSource
-  paypal: SecretSource
   turnstile: SecretSource
 }
 
@@ -115,7 +114,7 @@ export function ClearStoredSecretsButton({
   onDone: (status: SecretStatus) => void
 }) {
   const [clearing, setClearing] = useState(false)
-  const hasStoredCopies = !!status && (['email', 'stripe', 'paypal'] as const).some((k) => status[k] === 'database')
+  const hasStoredCopies = !!status && (['email', 'stripe'] as const).some((k) => status[k] === 'database')
   if (!hasStoredCopies) return null
 
   const clear = async () => {

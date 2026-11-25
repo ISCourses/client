@@ -270,7 +270,6 @@ export default function AdminTransactionsPage() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900"
                 >
                   <option value="">All Providers</option>
-                  <option value="paypal">PayPal</option>
                   <option value="stripe">Stripe</option>
                   <option value="free">Free</option>
                 </select>

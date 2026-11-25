@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,6 +30,12 @@ export default function DonatePage() {
     donationFrequency: 'one-time'
   })
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('payment') === 'cancelled') {
+      toast('Donation cancelled. You have not been charged.')
+    }
+  }, [])
+
   const handleChange = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
@@ -44,8 +50,8 @@ export default function DonatePage() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const amount = getDonationAmount()
-    if (!amount || amount <= 0) {
-      toast.error('Please enter a valid donation amount')
+    if (!amount || amount < 1) {
+      toast.error('Please enter a donation of at least $1')
       return
     }
     if (turnstileEnabled && !turnstileToken) {
@@ -54,19 +60,25 @@ export default function DonatePage() {
     }
     setSubmitting(true)
     try {
-      await api.post('/form-submissions/donate', {
+      const response = await api.post('/form-submissions/donate', {
         ...form,
         donationAmount: amount,
         [HONEYPOT_FIELD]: honeypot,
         turnstileToken
       })
+      if (response.data?.url) {
+        // Off to Stripe's secure payment page; it sends the donor back to /donate/thank-you
+        window.location.href = response.data.url
+        return
+      }
+      // Online payments not set up yet: the donation was saved for the team to follow up
       setSubmitted(true)
       toast.success('Thank you for your generosity!')
+      setSubmitting(false)
     } catch (err: any) {
       // Each human-check token works once; get a fresh one for the next try
       setTurnstileReset((n) => n + 1)
       toast.error(err.response?.data?.message || 'Failed to submit donation')
-    } finally {
       setSubmitting(false)
     }
   }
@@ -217,12 +229,16 @@ export default function DonatePage() {
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Submitting…
+                      Opening secure payment…
                     </>
                   ) : (
-                    'Submit donation'
+                    'Continue to payment'
                   )}
                 </Button>
+                <p className="text-xs text-gray-500 text-center">
+                  Card payments are handled securely by Stripe.
+                  {form.donationFrequency === 'monthly' && ' Monthly donations are charged automatically each month.'}
+                </p>
               </form>
             )}
           </CardContent>

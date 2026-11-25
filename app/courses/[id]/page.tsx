@@ -11,7 +11,6 @@ import Footer from '@/components/Footer'
 import { useAuth } from '@/contexts/AuthContext'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
-import PayPalButton from '@/components/PayPalButton'
 import { looksLikeHtml } from '@/lib/rich-text'
 
 interface Course {
@@ -56,6 +55,13 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true)
   const [enrolling, setEnrolling] = useState(false)
   const [isEnrolled, setIsEnrolled] = useState(false)
+  const [startingCheckout, setStartingCheckout] = useState(false)
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('payment') === 'cancelled') {
+      toast('Payment cancelled. You have not been charged.')
+    }
+  }, [])
 
   useEffect(() => {
     if (params.id) {
@@ -120,6 +126,29 @@ export default function CourseDetailPage() {
       }
     } finally {
       setEnrolling(false)
+    }
+  }
+
+  // Paid courses: send the member to Stripe's secure checkout page
+  const handleBuy = async () => {
+    const back = '/login?next=' + encodeURIComponent(`/courses/${params.id}`)
+    if (!user) {
+      toast.error('Please log in to buy this course')
+      router.push(back)
+      return
+    }
+    setStartingCheckout(true)
+    try {
+      const response = await api.post('/payments/stripe/create-checkout-session', { courseId: params.id })
+      window.location.href = response.data.url
+    } catch (error: any) {
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please log in again.')
+        router.push(back)
+      } else {
+        toast.error(error.response?.data?.message || 'Could not start checkout')
+      }
+      setStartingCheckout(false)
     }
   }
 
@@ -478,19 +507,11 @@ export default function CourseDetailPage() {
                       </Button>
                     ) : (
                       <div className="space-y-3">
-                        <PayPalButton
-                          courseId={course._id}
-                          amount={course.price}
-                          onSuccess={async () => {
-                            await refreshUser()
-                            setTimeout(() => {
-                              checkEnrollment()
-                              fetchCourse()
-                            }, 500)
-                          }}
-                        />
+                        <Button onClick={handleBuy} disabled={startingCheckout} className="w-full">
+                          {startingCheckout ? 'Opening checkout…' : `Enroll for $${course.price.toFixed(2)}`}
+                        </Button>
                         <p className="text-xs text-gray-500 text-center">
-                          Secure payment via PayPal
+                          Secure card payment by Stripe
                         </p>
                       </div>
                     )}
