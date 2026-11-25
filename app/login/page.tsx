@@ -35,8 +35,12 @@ export default function LoginPage() {
     try {
       const userData = await login(data.email, data.password)
       toast.success('Login successful!')
+      // Return to the page that asked for login (e.g. a download link); only paths on this site
+      const next = new URLSearchParams(window.location.search).get('next') || ''
+      if (next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')) {
+        router.push(next)
       // Redirect admins to admin dashboard, others to home
-      if (userData?.role === 'admin') {
+      } else if (userData?.role === 'admin') {
         router.push('/admin')
       } else {
         router.push('/')

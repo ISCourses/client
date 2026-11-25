@@ -124,7 +124,7 @@ function OrderSuccess() {
         <div className="flex flex-wrap justify-center gap-3">
           {digitalItem && (
             <Button asChild className="bg-red-600 hover:bg-red-700 text-white">
-              <Link href={`/books/${digitalItem.book}`}>Read or download</Link>
+              <Link href={`/books/${digitalItem.book}/download`}>Download now</Link>
             </Button>
           )}
           <Button asChild variant="outline">

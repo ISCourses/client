@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Package } from 'lucide-react'
+import { Download, Package } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Navbar from '@/components/Navbar'
@@ -23,6 +23,8 @@ export default function MyOrdersPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [orders, setOrders] = useState<Order[] | null>(null)
+  // Every PDF the member owns, paid or free
+  const [library, setLibrary] = useState<{ _id: string; title: string; author?: string; hasPdf?: boolean }[]>([])
 
   useEffect(() => {
     if (loading) return
@@ -34,13 +36,46 @@ export default function MyOrdersPage() {
       .get('/orders/mine')
       .then((response) => setOrders(response.data))
       .catch(() => setOrders([]))
+    api
+      .get('/books/user/purchased')
+      .then((response) => setLibrary(response.data.filter((book: { hasPdf?: boolean }) => book.hasPdf)))
+      .catch(() => setLibrary([]))
   }, [loading, user, router])
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <Navbar />
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-12">
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">My orders</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-8">My orders</h1>
+
+        {library.length > 0 && (
+          <section className="mb-10">
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">My downloads</h2>
+            <p className="text-sm text-gray-600 mb-4">Download your PDFs any time while logged in.</p>
+            <Card>
+              <CardContent className="p-0 divide-y divide-gray-200">
+                {library.map((book) => (
+                  <div key={book._id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <Link href={`/books/${book._id}`} className="font-medium text-gray-900 hover:text-red-600">
+                        {book.title}
+                      </Link>
+                      {book.author && <p className="text-sm text-gray-500">{book.author}</p>}
+                    </div>
+                    <Button asChild size="sm" className="bg-red-600 hover:bg-red-700 text-white">
+                      <Link href={`/books/${book._id}/download`}>
+                        <Download className="h-4 w-4 mr-1.5" />
+                        Download
+                      </Link>
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
+        <h2 className="text-2xl font-bold text-gray-900 mb-4">Order history</h2>
 
         {!orders ? (
           <div className="space-y-4">
@@ -52,7 +87,9 @@ export default function MyOrdersPage() {
           <Card>
             <CardContent className="py-12 text-center">
               <Package className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-600 mb-4">You haven&apos;t ordered anything yet.</p>
+              <p className="text-gray-600 mb-4">
+                {library.length > 0 ? 'No paid orders yet.' : 'You haven\u2019t ordered anything yet.'}
+              </p>
               <Button asChild className="bg-red-600 hover:bg-red-700 text-white">
                 <Link href="/books">Browse products</Link>
               </Button>
