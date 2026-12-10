@@ -13,6 +13,7 @@ import toast from 'react-hot-toast'
 import api from '@/lib/api'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { nextFromLocation, nextParam } from '@/lib/safe-next'
 import { HoneypotField, TurnstileWidget, useTurnstileSiteKey, HONEYPOT_FIELD } from '@/components/SpamProtection'
 
 interface RegistrationField {
@@ -267,13 +268,14 @@ export default function RegisterPage() {
 
       if (response.data.requiresVerification) {
         toast.success('Check your email for a 6-digit code.')
-        router.push(`/verify-email?email=${encodeURIComponent(response.data.email)}`)
+        router.push(`/verify-email?email=${encodeURIComponent(response.data.email)}${nextParam(nextFromLocation())}`)
         return
       }
 
       completeLogin(response.data.token, response.data.user)
       toast.success('Registration successful!')
-      router.push('/')
+      // Back to the page that sent them here (e.g. the Donate page), else home
+      router.push(nextFromLocation() || '/')
     } catch (error: any) {
       console.error('Registration error:', error)
       // Each human-check token works once; get a fresh one for the next try

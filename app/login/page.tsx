@@ -12,6 +12,7 @@ import { BookOpen, Eye, EyeOff, LogIn, Mail, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { nextFromLocation, nextParam } from '@/lib/safe-next'
 
 interface LoginForm {
   email: string
@@ -36,8 +37,8 @@ export default function LoginPage() {
       const userData = await login(data.email, data.password)
       toast.success('Login successful!')
       // Return to the page that asked for login (e.g. a download link); only paths on this site
-      const next = new URLSearchParams(window.location.search).get('next') || ''
-      if (next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')) {
+      const next = nextFromLocation()
+      if (next) {
         router.push(next)
       // Redirect admins to admin dashboard, others to home
       } else if (userData?.role === 'admin') {
@@ -48,7 +49,7 @@ export default function LoginPage() {
     } catch (error: any) {
       if (error instanceof VerificationRequiredError) {
         toast(error.message)
-        router.push(`/verify-email?email=${encodeURIComponent(error.email)}`)
+        router.push(`/verify-email?email=${encodeURIComponent(error.email)}${nextParam(nextFromLocation())}`)
         return
       }
       toast.error(error.message)

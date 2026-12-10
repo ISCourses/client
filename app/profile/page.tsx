@@ -11,6 +11,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
+import MonthlyDonations from '@/components/MonthlyDonations'
 
 interface UserProfile {
   id: string
@@ -194,6 +195,9 @@ export default function ProfilePage() {
 
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Only shown to members who give monthly */}
+            <MonthlyDonations />
+
             {/* Stats */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
               <Card>

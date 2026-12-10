@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
+import { ManageDonationButton } from '@/components/MonthlyDonations'
 
 interface Donation {
   amount: number
@@ -95,10 +96,16 @@ function DonationThankYou() {
             ? `Your monthly donation of ${amount} is set up. You'll be charged ${amount} each month.`
             : `We received your donation of ${amount}.`}
         </p>
-        <p className="text-sm text-gray-500">Stripe will email you a receipt.</p>
-        <Button asChild variant="outline">
-          <Link href="/">Back to home</Link>
-        </Button>
+        <p className="text-sm text-gray-500">
+          Stripe will email you a receipt.
+          {donation.frequency === 'monthly' && ' You can change or cancel your monthly donation anytime.'}
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          {donation.frequency === 'monthly' && <ManageDonationButton variant="outline" />}
+          <Button asChild variant="outline">
+            <Link href="/">Back to home</Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )

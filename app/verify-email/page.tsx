@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import api from '@/lib/api'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { safeNext } from '@/lib/safe-next'
 
 const RESEND_SECONDS = 60
 
@@ -44,7 +45,7 @@ function VerifyEmailForm() {
       const response = await api.post('/auth/verify-email', { email, code: digits })
       completeLogin(response.data.token, response.data.user)
       toast.success('Email confirmed. Welcome!')
-      router.push(response.data.user?.role === 'admin' ? '/admin' : '/')
+      router.push(safeNext(searchParams.get('next')) || (response.data.user?.role === 'admin' ? '/admin' : '/'))
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Could not verify the code. Please try again.')
       if (error.response?.data?.expired) setCode('')
