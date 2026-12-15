@@ -1,18 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { BookOpen, Star, ShoppingCart, Download, ArrowLeft, Clock, User, Calendar } from 'lucide-react'
+import { BookOpen, Star, ShoppingCart, Download, ArrowLeft, Clock, User, Calendar, Truck } from 'lucide-react'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
+import { usePublicSettings } from '@/contexts/PublicSettingsContext'
 
 interface Book {
   _id: string
@@ -28,7 +29,10 @@ interface Book {
   publisher?: string
   publicationYear?: number
   coverImage: string
-  pdfFile?: string
+  productType?: 'digital' | 'physical'
+  // The PDF link itself is never sent to the browser; downloads go through /books/:id/download
+  hasPdf?: boolean
+  isPurchased?: boolean
   isFeatured: boolean
   tags: string[]
   rating: {
@@ -36,7 +40,6 @@ interface Book {
     count: number
   }
   downloads: number
-  purchasedBy: any[]
 }
 
 export default function BookDetailPage() {
@@ -48,23 +51,28 @@ export default function BookDetailPage() {
   const [purchasing, setPurchasing] = useState(false)
   const [isPurchased, setIsPurchased] = useState(false)
   const [showPdfViewer, setShowPdfViewer] = useState(false)
+  const [pdfUrl, setPdfUrl] = useState('')
+  const searchParams = useSearchParams()
+  const { settings } = usePublicSettings()
+  const shipping = settings?.shippingSettings as { mode?: string; flatRate?: number } | undefined
 
   useEffect(() => {
-    if (params.id) {
-      fetchBook()
+    if (searchParams.get('checkout') === 'cancelled') {
+      toast('Checkout cancelled. You have not been charged.')
     }
-  }, [params.id])
+  }, [searchParams])
 
+  // Also reloads when logging in or out, so "you own this" is up to date
   useEffect(() => {
-    if (book && user) {
-      checkPurchaseStatus()
-    }
-  }, [book, user])
+    if (params.id) fetchBook()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id, user?.id])
 
   const fetchBook = async () => {
     try {
       const response = await api.get(`/books/${params.id}`)
       setBook(response.data)
+      setIsPurchased(!!response.data.isPurchased)
     } catch (error) {
       console.error('Failed to fetch book:', error)
       toast.error('Failed to load book')
@@ -73,40 +81,85 @@ export default function BookDetailPage() {
     }
   }
 
-  const checkPurchaseStatus = () => {
-    if (user && book) {
-      // Check if user has purchased - handle both populated and unpopulated user references
-      const purchased = book.purchasedBy.some(
-        purchase => {
-          const userId = purchase.user?._id || purchase.user || purchase.user?.toString()
-          const currentUserId = user.id
-          return userId?.toString() === currentUserId?.toString()
-        }
-      )
-      setIsPurchased(purchased)
-    } else if (!user) {
-      setIsPurchased(false)
-    }
-  }
+  const isPhysical = book?.productType === 'physical'
+  const isFree = !!book && (!book.price || book.price <= 0)
+  const canRead = !!book?.hasPdf && !isPhysical && (isPurchased || isFree)
+  const shippingNote =
+    shipping?.mode === 'flat' && (shipping.flatRate || 0) > 0
+      ? `+ $${Number(shipping.flatRate).toFixed(2)} shipping`
+      : 'Free shipping'
 
   const handlePurchase = async () => {
     if (!user) {
-      toast.error('Please login to purchase books')
+      toast.error('Please log in to buy this product')
       router.push('/login')
       return
     }
 
     setPurchasing(true)
     try {
-      await api.post(`/books/${book!._id}/purchase`)
-      setIsPurchased(true)
-      toast.success('Book purchased successfully!')
-      // Refresh book data to get updated purchase status
-      await fetchBook()
+      if (isFree && !isPhysical) {
+        // Free digital products are added to the account directly
+        await api.post(`/books/${book!._id}/purchase`)
+        setIsPurchased(true)
+        toast.success('Added to your library!')
+        return
+      }
+      // Everything else goes to Stripe's secure checkout page
+      const response = await api.post('/orders/checkout', { bookId: book!._id })
+      window.location.href = response.data.url
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to purchase book')
+      toast.error(error.response?.data?.message || 'Could not start checkout')
     } finally {
       setPurchasing(false)
+    }
+  }
+
+  // Download links expire after a few minutes, so fetch a fresh one each time
+  const fetchPdfUrl = async () => {
+    if (!user) {
+      toast.error('Please log in to read this book')
+      router.push('/login')
+      return ''
+    }
+    const response = await api.get(`/books/${book!._id}/download`)
+    return response.data.url as string
+  }
+
+  const viewPdf = async () => {
+    try {
+      setPdfUrl(await fetchPdfUrl())
+      setShowPdfViewer(true)
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Could not open the PDF')
+    }
+  }
+
+  const openPdfInNewTab = async () => {
+    // Open the tab right away so pop-up blockers allow it, then point it at the link
+    const newWindow = window.open('', '_blank')
+    try {
+      const url = await fetchPdfUrl()
+      if (newWindow && url) newWindow.location.href = url
+      else newWindow?.close()
+    } catch (error: any) {
+      newWindow?.close()
+      toast.error(error.response?.data?.message || 'Could not open the PDF')
+    }
+  }
+
+  const downloadPdf = async () => {
+    try {
+      const url = await fetchPdfUrl()
+      if (!url) return
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${book!.title}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Could not download the PDF')
     }
   }
 
@@ -192,22 +245,26 @@ export default function BookDetailPage() {
               <CardContent>
                 <div className="space-y-4">
                   <div className="text-center">
-                    <p className="text-3xl font-bold text-red-600">${book.price}</p>
+                    <p className="text-3xl font-bold text-red-600">{isFree ? 'Free' : `$${book.price}`}</p>
                     <p className="text-sm text-gray-500">{book.currency}</p>
+                    {isPhysical && (
+                      <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-700">
+                        <Truck className="h-4 w-4" />
+                        Printed book · {shippingNote}
+                      </p>
+                    )}
                   </div>
 
-                  {isPurchased ? (
+                  {isPurchased && !isPhysical ? (
                     <div className="text-center space-y-2">
                       <div className="bg-green-100 text-green-600 px-4 py-2 rounded-lg mb-4">
                         ✓ You own this book
                       </div>
-                      {book.pdfFile && (
+                      {book.hasPdf && (
                         <Button 
                           className="w-full" 
                           variant="outline"
-                          onClick={() => {
-                            window.open(book.pdfFile, '_blank')
-                          }}
+                          onClick={downloadPdf}
                         >
                           <Download className="h-4 w-4 mr-2" />
                           Download PDF
@@ -225,15 +282,17 @@ export default function BookDetailPage() {
                       ) : (
                         <>
                           <ShoppingCart className="h-4 w-4 mr-2" />
-                          Buy Now - ${book.price}
+                          {isFree && !isPhysical ? 'Get for free' : `Buy Now - $${book.price}`}
                         </>
                       )}
                     </Button>
                   )}
 
-                  <div className="text-center text-sm text-gray-500">
-                    {book.downloads} downloads
-                  </div>
+                  {!isPhysical && (
+                    <div className="text-center text-sm text-gray-500">
+                      {book.downloads} downloads
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -325,13 +384,13 @@ export default function BookDetailPage() {
               </CardContent>
             </Card>
 
-            {/* PDF Viewer - Only for purchased books or free books */}
-            {book.pdfFile && (isPurchased || book.price === 0) && (
+            {/* PDF reader - only for owners, or anyone logged in for free books */}
+            {canRead && (
               <Card>
                 <CardHeader>
                   <CardTitle>Read Book</CardTitle>
                   <CardDescription>
-                    {book.price === 0 ? 'This book is free to read' : 'View the book PDF below'}
+                    {isFree ? 'This book is free to read' : 'View the book PDF below'}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -340,39 +399,18 @@ export default function BookDetailPage() {
                       <BookOpen className="h-16 w-16 text-gray-400 mx-auto mb-4" />
                       <h3 className="text-lg font-semibold text-gray-900 mb-2">Ready to Read</h3>
                       <p className="text-gray-600 mb-6">
-                        Click the button below to view the PDF
+                        {user ? 'Click the button below to view the PDF' : 'Log in to read this book'}
                       </p>
-                      <div className="flex justify-center space-x-2">
-                        <Button
-                          onClick={() => setShowPdfViewer(true)}
-                          className="bg-red-600 text-white hover:bg-red-700"
-                        >
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button onClick={viewPdf} className="bg-red-600 text-white hover:bg-red-700">
                           <BookOpen className="h-4 w-4 mr-2" />
                           View PDF
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const newWindow = window.open('', '_blank')
-                            if (newWindow) {
-                              newWindow.location.href = book.pdfFile!
-                            }
-                          }}
-                        >
+                        <Button variant="outline" onClick={openPdfInNewTab}>
                           <BookOpen className="h-4 w-4 mr-2" />
                           Open in New Tab
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const link = document.createElement('a')
-                            link.href = book.pdfFile!
-                            link.download = `${book.title}.pdf`
-                            document.body.appendChild(link)
-                            link.click()
-                            document.body.removeChild(link)
-                          }}
-                        >
+                        <Button variant="outline" onClick={downloadPdf}>
                           <Download className="h-4 w-4 mr-2" />
                           Download PDF
                         </Button>
@@ -382,7 +420,7 @@ export default function BookDetailPage() {
                     <>
                       <div className="w-full" style={{ height: '800px' }}>
                         <object
-                          data={`${book.pdfFile}#toolbar=1&navpanes=0&scrollbar=1`}
+                          data={`${pdfUrl}#toolbar=1&navpanes=0&scrollbar=1`}
                           type="application/pdf"
                           className="w-full h-full border border-gray-300 rounded-lg"
                           aria-label={`${book.title} PDF`}
@@ -391,29 +429,11 @@ export default function BookDetailPage() {
                             <BookOpen className="h-12 w-12 text-gray-400 mb-4" />
                             <p className="text-gray-600 mb-4">Unable to display PDF in browser</p>
                             <div className="flex space-x-2">
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  const newWindow = window.open('', '_blank')
-                                  if (newWindow) {
-                                    newWindow.location.href = book.pdfFile!
-                                  }
-                                }}
-                              >
+                              <Button variant="outline" onClick={openPdfInNewTab}>
                                 <BookOpen className="h-4 w-4 mr-2" />
                                 Open in New Tab
                               </Button>
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  const link = document.createElement('a')
-                                  link.href = book.pdfFile!
-                                  link.download = `${book.title}.pdf`
-                                  document.body.appendChild(link)
-                                  link.click()
-                                  document.body.removeChild(link)
-                                }}
-                              >
+                              <Button variant="outline" onClick={downloadPdf}>
                                 <Download className="h-4 w-4 mr-2" />
                                 Download PDF
                               </Button>
@@ -421,36 +441,15 @@ export default function BookDetailPage() {
                           </div>
                         </object>
                       </div>
-                      <div className="mt-4 flex justify-center space-x-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => setShowPdfViewer(false)}
-                        >
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        <Button variant="outline" onClick={() => setShowPdfViewer(false)}>
                           Hide PDF Viewer
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const newWindow = window.open('', '_blank')
-                            if (newWindow) {
-                              newWindow.location.href = book.pdfFile!
-                            }
-                          }}
-                        >
+                        <Button variant="outline" onClick={openPdfInNewTab}>
                           <BookOpen className="h-4 w-4 mr-2" />
                           Open in New Tab
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const link = document.createElement('a')
-                            link.href = book.pdfFile!
-                            link.download = `${book.title}.pdf`
-                            document.body.appendChild(link)
-                            link.click()
-                            document.body.removeChild(link)
-                          }}
-                        >
+                        <Button variant="outline" onClick={downloadPdf}>
                           <Download className="h-4 w-4 mr-2" />
                           Download PDF
                         </Button>
@@ -461,8 +460,8 @@ export default function BookDetailPage() {
               </Card>
             )}
 
-            {/* Message for non-purchased paid books */}
-            {book.pdfFile && !isPurchased && book.price > 0 && (
+            {/* Message for paid digital books not yet bought */}
+            {book.hasPdf && !isPhysical && !isPurchased && !isFree && (
               <Card>
                 <CardContent className="pt-6">
                   <div className="text-center py-8">
@@ -473,7 +472,7 @@ export default function BookDetailPage() {
                     </p>
                     <Button
                       onClick={handlePurchase}
-                      disabled={purchasing || !user}
+                      disabled={purchasing}
                       className="bg-red-600 text-white hover:bg-red-700"
                     >
                       {purchasing ? (

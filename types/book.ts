@@ -13,7 +13,12 @@ export interface Book {
   publisher?: string
   publicationYear?: number
   coverImage?: string
+  // 'digital' = PDF download; 'physical' = printed and shipped
+  productType?: 'digital' | 'physical'
+  // Only sent to admins; visitors get hasPdf and download through /books/:id/download
   pdfFile?: string
+  hasPdf?: boolean
+  isPurchased?: boolean
   isPublished: boolean
   isFeatured?: boolean
   tags?: string[]

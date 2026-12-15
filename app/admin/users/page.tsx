@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
-import { Users, Search, Shield, UserCheck, UserX, Trash2, Eye } from 'lucide-react'
+import { Users, Search, Shield, UserCheck, UserX, Trash2, Eye, MailCheck } from 'lucide-react'
 import Link from 'next/link'
 import AdminSidebar from '@/components/AdminSidebar'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
+import { isSuspiciousEmail } from '@/lib/email-flags'
 
 interface User {
   _id: string
@@ -22,6 +23,7 @@ interface User {
   enrolledCourses: any[]
   quizAttempts: any[]
   createdAt: string
+  emailVerificationPending?: boolean
 }
 
 export default function AdminUsersPage() {
@@ -30,6 +32,8 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified' | 'suspicious'>('all')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     if (!loading && (!user || user.role !== 'admin')) {
@@ -41,7 +45,7 @@ export default function AdminUsersPage() {
     if (user?.role === 'admin') {
       fetchUsers()
     }
-  }, [user, searchTerm])
+  }, [user, searchTerm, verifiedFilter])
 
   const fetchUsers = async () => {
     try {
@@ -56,7 +60,15 @@ export default function AdminUsersPage() {
         )
       }
 
+      if (verifiedFilter === 'suspicious') {
+        filteredUsers = filteredUsers.filter((u: User) => isSuspiciousEmail(u.email))
+      } else if (verifiedFilter !== 'all') {
+        const wantPending = verifiedFilter === 'unverified'
+        filteredUsers = filteredUsers.filter((u: User) => !!u.emailVerificationPending === wantPending)
+      }
+
       setUsers(filteredUsers)
+      setSelected(new Set())
     } catch (error) {
       console.error('Failed to fetch users:', error)
       toast.error('Failed to fetch users')
@@ -91,11 +103,51 @@ export default function AdminUsersPage() {
     }
   }
 
+  // Admins and your own account can't be bulk-deleted
+  const selectable = (u: User) => u.role !== 'admin' && u._id !== user?.id
+  const selectableUsers = users.filter(selectable)
+  const allSelected = selectableUsers.length > 0 && selectableUsers.every((u) => selected.has(u._id))
+
+  const toggleSelected = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleAll = () => {
+    setSelected(allSelected ? new Set() : new Set(selectableUsers.map((u) => u._id)))
+  }
+
+  const handleBulkDelete = async () => {
+    if (selected.size === 0) return
+    if (!confirm(`Delete ${selected.size} selected user(s)? This cannot be undone.`)) return
+    try {
+      const response = await api.post('/users/bulk-delete', { ids: Array.from(selected) })
+      toast.success(response.data?.message || 'Users deleted')
+      fetchUsers()
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to delete users')
+    }
+  }
+
+  const handleMarkVerified = async (userId: string) => {
+    try {
+      await api.put(`/users/${userId}/verify`)
+      toast.success('Marked as verified')
+      fetchUsers()
+    } catch (error) {
+      toast.error('Failed to mark user as verified')
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -113,15 +165,15 @@ export default function AdminUsersPage() {
     <div className="min-h-screen bg-white flex">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
           <p className="text-gray-600">Manage users and their permissions</p>
         </div>
 
-        {/* Search */}
-        <div className="mb-8">
-          <div className="relative">
+        {/* Search and filter */}
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600 h-4 w-4" />
             <Input
               placeholder="Search users..."
@@ -130,7 +182,28 @@ export default function AdminUsersPage() {
               className="pl-10 bg-white border-gray-200 text-gray-900"
             />
           </div>
+          <select
+            value={verifiedFilter}
+            onChange={(e) => setVerifiedFilter(e.target.value as typeof verifiedFilter)}
+            aria-label="Filter by email verification"
+            className="h-10 px-3 bg-white border border-gray-200 rounded-md text-gray-900"
+          >
+            <option value="all">All users</option>
+            <option value="verified">Verified</option>
+            <option value="unverified">Not verified</option>
+            <option value="suspicious">Suspicious emails</option>
+          </select>
         </div>
+
+        {selected.size > 0 && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
+            <span className="text-sm text-red-900">{selected.size} selected</span>
+            <Button size="sm" onClick={handleBulkDelete} className="bg-red-600 text-white hover:bg-red-700">
+              <Trash2 className="h-4 w-4 mr-1" />
+              Delete selected
+            </Button>
+          </div>
+        )}
 
         {/* Users Table */}
         <Card className="bg-white border-gray-200">
@@ -156,8 +229,19 @@ export default function AdminUsersPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-gray-200">
+                    <TableHead className="w-10">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={toggleAll}
+                        disabled={selectableUsers.length === 0}
+                        aria-label="Select all users"
+                        className="rounded border-gray-300"
+                      />
+                    </TableHead>
                     <TableHead className="text-gray-600">Name</TableHead>
                     <TableHead className="text-gray-600">Email</TableHead>
+                    <TableHead className="text-gray-600">Email status</TableHead>
                     <TableHead className="text-gray-600">Role</TableHead>
                     <TableHead className="text-gray-600">Courses</TableHead>
                     <TableHead className="text-gray-600">Joined</TableHead>
@@ -167,8 +251,37 @@ export default function AdminUsersPage() {
                 <TableBody>
                   {users.map((userData) => (
                     <TableRow key={userData._id} className="border-gray-200">
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(userData._id)}
+                          onChange={() => toggleSelected(userData._id)}
+                          disabled={!selectable(userData)}
+                          aria-label={`Select ${userData.name}`}
+                          className="rounded border-gray-300"
+                        />
+                      </TableCell>
                       <TableCell className="font-medium text-gray-900">{userData.name}</TableCell>
-                      <TableCell className="text-gray-600">{userData.email}</TableCell>
+                      <TableCell className="text-gray-600">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{userData.email}</span>
+                          {isSuspiciousEmail(userData.email) && (
+                            <Badge
+                              className="bg-orange-100 text-orange-800 hover:bg-orange-100"
+                              title="Gmail address with 3+ dots or a + tag, common in spam sign-ups. Real people use these too, so review before deleting."
+                            >
+                              Suspicious
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {userData.emailVerificationPending ? (
+                          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Not verified</Badge>
+                        ) : (
+                          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Verified</Badge>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <Badge 
                           variant={userData.role === 'admin' ? 'default' : 'secondary'} 
@@ -192,6 +305,18 @@ export default function AdminUsersPage() {
                               <Eye className="h-4 w-4" />
                             </Button>
                           </Link>
+                          {userData.emailVerificationPending && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleMarkVerified(userData._id)}
+                              title="Mark this email as verified"
+                              className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
+                            >
+                              <MailCheck className="h-4 w-4 mr-1" />
+                              Mark verified
+                            </Button>
+                          )}
                           {userData.role === 'user' ? (
                             <Button 
                               size="sm" 

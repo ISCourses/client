@@ -1,19 +1,28 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import api from '@/lib/api'
+import { HoneypotField, TurnstileWidget, useTurnstileSiteKey, HONEYPOT_FIELD } from '@/components/SpamProtection'
 import toast from 'react-hot-toast'
-import { Heart, Loader2 } from 'lucide-react'
+import { Heart, Loader2, LogIn, UserPlus } from 'lucide-react'
+import Link from 'next/link'
+import { useAuth } from '@/contexts/AuthContext'
+import MonthlyDonations from '@/components/MonthlyDonations'
 
 const PRESET_AMOUNTS = [25, 50, 100]
 
 export default function DonatePage() {
+  const { user, loading: authLoading } = useAuth()
   const [submitting, setSubmitting] = useState(false)
+  const [honeypot, setHoneypot] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const turnstileEnabled = !!useTurnstileSiteKey()
   const [submitted, setSubmitted] = useState(false)
   const [selectedAmount, setSelectedAmount] = useState<number | 'other'>(25)
   const [customAmount, setCustomAmount] = useState('')
@@ -24,6 +33,46 @@ export default function DonatePage() {
     email: '',
     donationFrequency: 'one-time'
   })
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('payment') === 'cancelled') {
+      toast('Donation cancelled. You have not been charged.')
+    }
+    // Coming back from logging in to give monthly: keep what they had chosen
+    if (params.get('frequency') === 'monthly') {
+      setForm((prev) => ({ ...prev, donationFrequency: 'monthly' }))
+    }
+    const amount = Number(params.get('amount'))
+    if (amount >= 1) {
+      if (PRESET_AMOUNTS.includes(amount)) {
+        setSelectedAmount(amount)
+      } else {
+        setSelectedAmount('other')
+        setCustomAmount(String(amount))
+      }
+    }
+  }, [])
+
+  // Fill in the member's name and email (they can still change them)
+  useEffect(() => {
+    if (!user) return
+    const [first, ...rest] = (user.name || '').trim().split(/\s+/)
+    setForm((prev) => ({
+      ...prev,
+      firstName: prev.firstName || first || '',
+      lastName: prev.lastName || rest.join(' '),
+      email: prev.email || user.email || ''
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
+
+  // Monthly donations are tied to an account so the donor can manage or cancel them later
+  const needsLogin = form.donationFrequency === 'monthly' && !authLoading && !user
+  const returnTo = () => {
+    const amount = selectedAmount === 'other' ? customAmount : String(selectedAmount)
+    return encodeURIComponent(`/donate?frequency=monthly${Number(amount) >= 1 ? `&amount=${Number(amount)}` : ''}`)
+  }
 
   const handleChange = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -38,22 +87,37 @@ export default function DonatePage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (needsLogin) return
     const amount = getDonationAmount()
-    if (!amount || amount <= 0) {
-      toast.error('Please enter a valid donation amount')
+    if (!amount || amount < 1) {
+      toast.error('Please enter a donation of at least $1')
+      return
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      toast.error('Please complete the human check above the button.')
       return
     }
     setSubmitting(true)
     try {
-      await api.post('/form-submissions/donate', {
+      const response = await api.post('/form-submissions/donate', {
         ...form,
-        donationAmount: amount
+        donationAmount: amount,
+        [HONEYPOT_FIELD]: honeypot,
+        turnstileToken
       })
+      if (response.data?.url) {
+        // Off to Stripe's secure payment page; it sends the donor back to /donate/thank-you
+        window.location.href = response.data.url
+        return
+      }
+      // Online payments not set up yet: the donation was saved for the team to follow up
       setSubmitted(true)
       toast.success('Thank you for your generosity!')
+      setSubmitting(false)
     } catch (err: any) {
+      // Each human-check token works once; get a fresh one for the next try
+      setTurnstileReset((n) => n + 1)
       toast.error(err.response?.data?.message || 'Failed to submit donation')
-    } finally {
       setSubmitting(false)
     }
   }
@@ -75,6 +139,7 @@ export default function DonatePage() {
             </div>
           </CardHeader>
           <CardContent>
+            <MonthlyDonations className="mb-6" />
             {submitted ? (
               <div className="text-center py-8">
                 <h2 className="text-xl font-semibold text-gray-900 mb-2">Thank you!</h2>
@@ -198,16 +263,48 @@ export default function DonatePage() {
                   )}
                 </div>
 
-                <Button type="submit" disabled={submitting} className="w-full bg-red-600 hover:bg-red-700 text-white">
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Submitting…
-                    </>
-                  ) : (
-                    'Submit donation'
-                  )}
-                </Button>
+                {needsLogin ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
+                    <p className="text-sm text-amber-900">
+                      Monthly donations need an account, so you can change or cancel yours anytime. One-time
+                      donations don&apos;t need an account.
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button asChild className="flex-1 bg-red-600 hover:bg-red-700 text-white">
+                        <Link href={`/login?next=${returnTo()}`}>
+                          <LogIn className="h-4 w-4 mr-2" />
+                          Log in to give monthly
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" className="flex-1">
+                        <Link href={`/register?next=${returnTo()}`}>
+                          <UserPlus className="h-4 w-4 mr-2" />
+                          Create an account
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <HoneypotField value={honeypot} onChange={setHoneypot} />
+                    <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileReset} />
+                    <Button type="submit" disabled={submitting} className="w-full bg-red-600 hover:bg-red-700 text-white">
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Opening secure payment…
+                        </>
+                      ) : (
+                        'Continue to payment'
+                      )}
+                    </Button>
+                    <p className="text-xs text-gray-500 text-center">
+                      Card payments are handled securely by Stripe.
+                      {form.donationFrequency === 'monthly' &&
+                        ' Monthly donations are charged automatically each month. Manage or cancel yours from this page or your profile.'}
+                    </p>
+                  </>
+                )}
               </form>
             )}
           </CardContent>

@@ -13,6 +13,8 @@ import toast from 'react-hot-toast'
 import api from '@/lib/api'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { nextFromLocation, nextParam } from '@/lib/safe-next'
+import { HoneypotField, TurnstileWidget, useTurnstileSiteKey, HONEYPOT_FIELD } from '@/components/SpamProtection'
 
 interface RegistrationField {
   name: string
@@ -46,8 +48,12 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [formFields, setFormFields] = useState<RegistrationField[]>([])
   const [loadingFields, setLoadingFields] = useState(true)
-  const { register: registerUser } = useAuth()
+  const { completeLogin } = useAuth()
   const router = useRouter()
+  const [honeypot, setHoneypot] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const turnstileEnabled = !!useTurnstileSiteKey()
 
   useEffect(() => {
     fetchFormFields()
@@ -234,6 +240,10 @@ export default function RegisterPage() {
   }
 
   const onSubmit = async (data: RegisterForm) => {
+    if (turnstileEnabled && !turnstileToken) {
+      toast.error('Please complete the human check below the form.')
+      return
+    }
     setLoading(true)
     try {
       // Extract additional fields (excluding name, email, password, confirmPassword)
@@ -251,17 +261,25 @@ export default function RegisterPage() {
         name: data.name,
         email: data.email,
         password: data.password,
-        ...additionalFields
+        ...additionalFields,
+        [HONEYPOT_FIELD]: honeypot,
+        turnstileToken
       })
 
-      // Store token and user data
-      localStorage.setItem('token', response.data.token)
-      localStorage.setItem('user', JSON.stringify(response.data.user))
+      if (response.data.requiresVerification) {
+        toast.success('Check your email for a 6-digit code.')
+        router.push(`/verify-email?email=${encodeURIComponent(response.data.email)}${nextParam(nextFromLocation())}`)
+        return
+      }
 
+      completeLogin(response.data.token, response.data.user)
       toast.success('Registration successful!')
-      router.push('/')
+      // Back to the page that sent them here (e.g. the Donate page), else home
+      router.push(nextFromLocation() || '/')
     } catch (error: any) {
       console.error('Registration error:', error)
+      // Each human-check token works once; get a fresh one for the next try
+      setTurnstileReset((n) => n + 1)
       if (error.response?.data?.errors) {
         const errors = error.response.data.errors
         errors.forEach((err: any) => {
@@ -285,6 +303,49 @@ export default function RegisterPage() {
     if (field.type === 'checkbox') return CheckSquare
     return User
   }
+
+  // Shown directly under the password field
+  const renderConfirmPassword = () => (
+    <div key="confirmPassword" className="space-y-2">
+      <label htmlFor="confirmPassword" className="block text-sm font-semibold text-gray-700">
+        Confirm Password <span className="text-red-600">*</span>
+      </label>
+      <div className="relative">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <Lock className="h-5 w-5 text-gray-400" />
+        </div>
+        <Input
+          id="confirmPassword"
+          type={showConfirmPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          placeholder="Confirm your password"
+          {...register('confirmPassword', {
+            required: 'Please confirm your password',
+            validate: value => value === password || 'Passwords do not match'
+          })}
+          className="pl-10 pr-10 h-12 border-gray-300 focus:border-red-500 focus:ring-red-500 bg-white"
+        />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 pr-3 flex items-center hover:opacity-70 transition-opacity"
+          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+          aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+        >
+          {showConfirmPassword ? (
+            <EyeOff className="h-5 w-5 text-gray-400" />
+          ) : (
+            <Eye className="h-5 w-5 text-gray-400" />
+          )}
+        </button>
+      </div>
+      {errors.confirmPassword && (
+        <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
+          <span>•</span>
+          {errors.confirmPassword.message}
+        </p>
+      )}
+    </div>
+  )
 
   const renderField = (field: RegistrationField) => {
     const validationRules = buildValidationRules(field)
@@ -500,48 +561,13 @@ export default function RegisterPage() {
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
                 {formFields
                   .filter(field => field.enabled !== false && field.name !== 'confirmPassword')
-                  .map(field => renderField(field))}
+                  .map(field => field.name === 'password' ? [renderField(field), renderConfirmPassword()] : renderField(field))}
+                {/* Fallback if the password field is missing from the saved form */}
+                {!formFields.some(field => field.name === 'password' && field.enabled !== false) && renderConfirmPassword()}
 
-                {/* Confirm Password - Always shown */}
-                <div className="space-y-2">
-                  <label htmlFor="confirmPassword" className="block text-sm font-semibold text-gray-700">
-                    Confirm Password <span className="text-red-600">*</span>
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Lock className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <Input
-                      id="confirmPassword"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      placeholder="Confirm your password"
-                      {...register('confirmPassword', {
-                        required: 'Please confirm your password',
-                        validate: value => value === password || 'Passwords do not match'
-                      })}
-                      className="pl-10 pr-10 h-12 border-gray-300 focus:border-red-500 focus:ring-red-500 bg-white"
-                    />
-                    <button
-                      type="button"
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center hover:opacity-70 transition-opacity"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <Eye className="h-5 w-5 text-gray-400" />
-                      )}
-                    </button>
-                  </div>
-                  {errors.confirmPassword && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
-                      <span>•</span>
-                      {errors.confirmPassword.message}
-                    </p>
-                  )}
-                </div>
+                <HoneypotField value={honeypot} onChange={setHoneypot} />
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileReset} />
+
 
                 {/* Submit Button */}
                 <Button

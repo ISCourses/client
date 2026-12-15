@@ -22,6 +22,11 @@ interface FormSubmission {
   message?: string
   donationFrequency?: string
   donationAmount?: number
+  // '' = saved before online payments were set up
+  paymentStatus?: '' | 'pending' | 'paid' | 'cancelled'
+  amountPaid?: number | null
+  paidAt?: string | null
+  cancelledAt?: string | null
   read: boolean
   createdAt: string
 }
@@ -32,6 +37,7 @@ export default function FormSubmissionsPage() {
   const [submissions, setSubmissions] = useState<FormSubmission[]>([])
   const [loadingData, setLoadingData] = useState(true)
   const [tab, setTab] = useState<'contact' | 'donate'>('contact')
+  const [showUnpaid, setShowUnpaid] = useState(false)
 
   useEffect(() => {
     if (!loading && (!user || user.role !== 'admin')) {
@@ -42,7 +48,7 @@ export default function FormSubmissionsPage() {
   const fetchSubmissions = async () => {
     try {
       setLoadingData(true)
-      const res = await api.get('/form-submissions/admin/all')
+      const res = await api.get('/form-submissions/admin/all', { params: showUnpaid ? { includeUnpaid: 'true' } : {} })
       setSubmissions(res.data)
     } catch {
       toast.error('Failed to load submissions')
@@ -53,7 +59,8 @@ export default function FormSubmissionsPage() {
 
   useEffect(() => {
     if (user?.role === 'admin') fetchSubmissions()
-  }, [user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, showUnpaid])
 
   const markRead = async (id: string) => {
     try {
@@ -110,6 +117,17 @@ export default function FormSubmissionsPage() {
           </TabsList>
 
           <TabsContent value={tab}>
+            {tab === 'donate' && (
+              <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={showUnpaid}
+                  onChange={(e) => setShowUnpaid(e.target.checked)}
+                  className="rounded border-gray-300"
+                />
+                Also show donors who started but didn&apos;t finish paying
+              </label>
+            )}
             {filtered.length === 0 ? (
               <Card>
                 <CardContent className="py-12 text-center text-gray-500">No submissions yet.</CardContent>
@@ -155,7 +173,28 @@ export default function FormSubmissionsPage() {
                             {s.donationFrequency === 'monthly' ? 'Monthly donation' : 'One-time donation'}
                           </p>
                           <p>
-                            <strong>Amount:</strong> ${s.donationAmount?.toFixed(2)}
+                            <strong>Amount:</strong> ${(s.amountPaid ?? s.donationAmount)?.toFixed(2)}
+                            {s.donationFrequency === 'monthly' && ' / month'}
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <strong>Payment:</strong>
+                            {s.paymentStatus === 'paid' && (
+                              <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+                                Paid{s.paidAt ? ` ${new Date(s.paidAt).toLocaleDateString()}` : ''}
+                              </Badge>
+                            )}
+                            {s.paymentStatus === 'pending' && (
+                              <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Not completed</Badge>
+                            )}
+                            {s.paymentStatus === 'cancelled' && (
+                              <Badge className="bg-gray-200 text-gray-800 hover:bg-gray-200">
+                                Monthly donation cancelled
+                                {s.cancelledAt ? ` ${new Date(s.cancelledAt).toLocaleDateString()}` : ''}
+                              </Badge>
+                            )}
+                            {!s.paymentStatus && (
+                              <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100">Request only (not paid online)</Badge>
+                            )}
                           </p>
                         </div>
                       )}
