@@ -195,12 +195,21 @@ export default function PrayerTimes({ variant = 'full' }: Props) {
             </p>
           </div>
           {variant === 'compact' && (
-            <Link
-              href="/prayer-times"
-              className="text-sm font-semibold text-red-600 underline underline-offset-4 hover:text-red-700"
-            >
-              View monthly schedule
-            </Link>
+            <div className="flex flex-col gap-3 sm:items-end">
+              {today && (
+                <CalendarDownloads
+                  location={location}
+                  settings={settings}
+                  months={[{ year: today.hijri.year, month: today.hijri.month }]}
+                />
+              )}
+              <Link
+                href="/prayer-times"
+                className="text-sm font-semibold text-red-600 underline underline-offset-4 hover:text-red-700"
+              >
+                View monthly schedule
+              </Link>
+            </div>
           )}
         </div>
 
@@ -363,21 +372,6 @@ function MonthlySchedule({
     .map((d) => ({ year: d.hijri.year, month: d.hijri.month }))
     .filter((h, i, arr) => arr.findIndex((o) => o.year === h.year && o.month === h.month) === i)
 
-  const [downloading, setDownloading] = useState('')
-  const [downloadError, setDownloadError] = useState('')
-  const download = async (h: { year: number; month: number }) => {
-    const key = `${h.year}-${h.month}`
-    setDownloading(key)
-    setDownloadError('')
-    try {
-      await downloadPrayerCalendar(location, settings, h.year, h.month)
-    } catch {
-      setDownloadError('The calendar could not be created. Please try again shortly.')
-    } finally {
-      setDownloading('')
-    }
-  }
-
   const hijriRange = days?.length
     ? [days[0].hijri, days[days.length - 1].hijri]
         .map((h) => formatHijri(h).replace(/^\d+ /, ''))
@@ -415,6 +409,8 @@ function MonthlySchedule({
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>
+
+      <CalendarDownloads location={location} settings={settings} months={hijriMonths} className="mt-5" />
 
       <div className="mt-6 overflow-x-auto">
         {error ? (
@@ -460,36 +456,69 @@ function MonthlySchedule({
           </table>
         )}
       </div>
-      {hijriMonths.length > 0 && (
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <span className="text-sm font-medium text-gray-900">Printable calendar (PDF):</span>
-          {hijriMonths.map((h) => {
-            const key = `${h.year}-${h.month}`
-            return (
-              <Button
-                key={key}
-                type="button"
-                variant="outline"
-                onClick={() => download(h)}
-                disabled={!!downloading}
-                className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
-              >
-                {downloading === key ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4 mr-2" />
-                )}
-                {hijriMonthTitle(h.year, h.month)}
-              </Button>
-            )
-          })}
-        </div>
-      )}
-      {downloadError && <p className="mt-3 text-sm text-red-700">{downloadError}</p>}
       <p className="mt-4 text-xs text-gray-500">
         Times are for {location.name} ({location.timezone.replace(/_/g, ' ')}). Islamic dates are calculated and may
         differ by a day from local moon sighting.
       </p>
+    </div>
+  )
+}
+
+// Buttons that download the printable calendar (PDF) for one or more Islamic months
+function CalendarDownloads({
+  location,
+  settings,
+  months,
+  className = ''
+}: {
+  location: PrayerLocation
+  settings: PrayerSettings
+  months: { year: number; month: number }[]
+  className?: string
+}) {
+  const [downloading, setDownloading] = useState('')
+  const [error, setError] = useState('')
+
+  if (months.length === 0) return null
+
+  const download = async (h: { year: number; month: number }) => {
+    setDownloading(`${h.year}-${h.month}`)
+    setError('')
+    try {
+      await downloadPrayerCalendar(location, settings, h.year, h.month)
+    } catch {
+      setError('The calendar could not be created. Please try again shortly.')
+    } finally {
+      setDownloading('')
+    }
+  }
+
+  return (
+    <div className={className}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <span className="text-sm font-medium text-gray-900">Printable calendar (PDF):</span>
+        {months.map((h) => {
+          const key = `${h.year}-${h.month}`
+          return (
+            <Button
+              key={key}
+              type="button"
+              variant="outline"
+              onClick={() => download(h)}
+              disabled={!!downloading}
+              className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
+            >
+              {downloading === key ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              {hijriMonthTitle(h.year, h.month)}
+            </Button>
+          )
+        })}
+      </div>
+      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </div>
   )
 }
