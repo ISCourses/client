@@ -1692,12 +1692,12 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-900 mb-2">
-                      Twitter
+                      X (formerly Twitter)
                     </label>
                     <Input
                       value={settings.socialMedia?.twitter || ''}
                       onChange={(e) => updateField('socialMedia.twitter', e.target.value)}
-                      placeholder="https://twitter.com/yourhandle"
+                      placeholder="https://x.com/yourhandle"
                       className="bg-white border-gray-300 text-gray-900"
                     />
                   </div>
