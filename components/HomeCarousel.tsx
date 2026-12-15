@@ -48,28 +48,44 @@ export default function HomeCarousel({ slides }: HomeCarouselProps) {
 
   const slide = sorted[index]
   const hasText = !!(slide.title?.trim() || slide.subtitle?.trim())
+  const hasButton = !!(slide.linkLabel && slide.linkHref)
+
+  const text = (
+    <>
+      {slide.title && (
+        <h1 className="text-2xl md:text-4xl lg:text-6xl font-bold text-white mb-2 md:mb-4 drop-shadow-md">{slide.title}</h1>
+      )}
+      {slide.subtitle && (
+        <p className="text-base md:text-lg lg:text-xl text-white/95 max-w-3xl mb-4 md:mb-8 drop-shadow">{slide.subtitle}</p>
+      )}
+      {hasButton && (
+        <Button asChild size="lg" className="bg-red-600 hover:bg-red-700 text-white">
+          <Link href={slide.linkHref!}>{slide.linkLabel}</Link>
+        </Button>
+      )}
+    </>
+  )
 
   return (
-    <section className="relative min-h-[420px] md:min-h-[520px] overflow-hidden bg-gray-900">
-      <div
-        className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-        style={{ backgroundImage: `url(${slide.imageUrl})` }}
-      />
-      {hasText && <div className="absolute inset-0 bg-black/50" />}
+    <section className="bg-gray-900">
+      {/* The picture keeps one fixed shape (3:1), so every screen shows the same crop.
+          Very wide screens stop growing at 1920px so the slider doesn't get too tall. */}
+      <div className="relative mx-auto w-full max-w-[1920px] aspect-[3/1] overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          key={slide.imageUrl}
+          src={slide.imageUrl}
+          alt={slide.title || `Slide ${index + 1}`}
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[420px] md:min-h-[520px] flex flex-col items-center justify-center text-center py-16">
-        {slide.title && (
-          <h1 className="text-4xl md:text-6xl font-bold text-white mb-4 drop-shadow-md">{slide.title}</h1>
+        {/* Tablets and computers: text over the picture */}
+        {hasText && <div className="hidden md:block absolute inset-0 bg-black/50" />}
+        {(hasText || hasButton) && (
+          <div className="hidden md:flex absolute inset-0 z-10 max-w-7xl mx-auto px-6 lg:px-8 flex-col items-center justify-center text-center">
+            {text}
+          </div>
         )}
-        {slide.subtitle && (
-          <p className="text-lg md:text-xl text-white/95 max-w-3xl mb-8 drop-shadow">{slide.subtitle}</p>
-        )}
-        {slide.linkLabel && slide.linkHref && (
-          <Button asChild size="lg" className="bg-red-600 hover:bg-red-700 text-white">
-            <Link href={slide.linkHref}>{slide.linkLabel}</Link>
-          </Button>
-        )}
-      </div>
 
       {len > 1 && (
         <>
@@ -79,7 +95,7 @@ export default function HomeCarousel({ slides }: HomeCarouselProps) {
             className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/40 text-white hover:bg-black/60"
             onClick={() => go(index - 1)}
           >
-            <ChevronLeft className="h-8 w-8" />
+            <ChevronLeft className="h-5 w-5 md:h-8 md:w-8" />
           </button>
           <button
             type="button"
@@ -87,9 +103,9 @@ export default function HomeCarousel({ slides }: HomeCarouselProps) {
             className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/40 text-white hover:bg-black/60"
             onClick={() => go(index + 1)}
           >
-            <ChevronRight className="h-8 w-8" />
+            <ChevronRight className="h-5 w-5 md:h-8 md:w-8" />
           </button>
-          <div className="absolute bottom-4 left-0 right-0 z-20 flex justify-center gap-2">
+          <div className="absolute bottom-2 md:bottom-4 left-0 right-0 z-20 flex justify-center gap-2">
             {sorted.map((_, i) => (
               <button
                 key={i}
@@ -104,6 +120,12 @@ export default function HomeCarousel({ slides }: HomeCarouselProps) {
             ))}
           </div>
         </>
+      )}
+      </div>
+
+      {/* Phones: the picture is short, so the text goes underneath instead of covering it */}
+      {(hasText || hasButton) && (
+        <div className="md:hidden px-4 py-6 flex flex-col items-center text-center">{text}</div>
       )}
     </section>
   )

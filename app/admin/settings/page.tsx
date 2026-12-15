@@ -812,6 +812,11 @@ export default function AdminSettingsPage() {
                 <CardDescription className="text-gray-600">
                   If you add at least one slide with an image, the homepage shows this carousel instead of the hero section above.
                   Remove all slide images to use the static hero again.
+                  <span className="mt-2 block">
+                    Slides keep the same wide shape (3 wide by 1 tall) on every screen, so the crop never changes. For best
+                    results upload pictures that size, such as 2400 × 800 pixels. Pictures of a different shape are
+                    trimmed evenly from the edges. On phones, slide text appears below the picture.
+                  </span>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
