@@ -148,10 +148,16 @@ export async function fetchPrayerMonth(
   const cached = monthCache.get(url)
   if (cached) return cached
 
+  const days = await loadDays(url)
+  monthCache.set(url, days)
+  return days
+}
+
+async function loadDays(url: string): Promise<PrayerDay[]> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Could not load prayer times')
   const data = await res.json()
-  const days: PrayerDay[] = (data.data || []).map((d: any) => ({
+  return (data.data || []).map((d: any) => ({
     gregorian: {
       day: Number(d.date.gregorian.day),
       month: Number(d.date.gregorian.month.number),
@@ -167,6 +173,25 @@ export async function fetchPrayerMonth(
       PRAYER_NAMES.map((name) => [name, String(d.timings[name]).slice(0, 5)]) // drop " (CDT)"
     ) as Record<PrayerName, string>
   }))
+}
+
+// Prayer times for every day of an Islamic month (month is 1-12)
+export async function fetchHijriMonth(
+  location: PrayerLocation,
+  settings: PrayerSettings,
+  hijriYear: number,
+  hijriMonth: number
+): Promise<PrayerDay[]> {
+  const params = new URLSearchParams({
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    method: String(settings.method),
+    school: String(settings.school)
+  })
+  const url = `https://api.aladhan.com/v1/hijriCalendar/${hijriYear}/${hijriMonth}?${params}`
+  const cached = monthCache.get(url)
+  if (cached) return cached
+  const days = await loadDays(url)
   monthCache.set(url, days)
   return days
 }
