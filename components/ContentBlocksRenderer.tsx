@@ -6,11 +6,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   ContentBlock,
-  SliderHeight,
   SliderSlide,
   getAlignClass,
   getBlockLayoutClass,
-  getSliderHeightClass,
 } from '@/lib/content-blocks'
 
 function isDirectVideoUrl(url: string) {
@@ -38,7 +36,7 @@ function renderTextContent(content: string) {
   )
 }
 
-function SliderBlock({ slides, height }: { slides: SliderSlide[]; height?: SliderHeight }) {
+function SliderBlock({ slides }: { slides: SliderSlide[] }) {
   const visible = slides.filter((slide) => slide.imageUrl)
   const [index, setIndex] = useState(0)
   if (visible.length === 0) return null
@@ -49,7 +47,8 @@ function SliderBlock({ slides, height }: { slides: SliderSlide[]; height?: Slide
 
   return (
     <div className="h-full" role="region" aria-roledescription="carousel" aria-label="Image slider">
-      <div className={`relative overflow-hidden rounded-lg bg-gray-100 ${getSliderHeightClass(height)}`}>
+      {/* 16:9 like the hero images (1920 x 1080); the size follows the block's width setting */}
+      <div className="relative overflow-hidden rounded-lg bg-gray-100 aspect-video">
         <img
           src={slide.imageUrl}
           alt={slide.caption || `Slide ${current + 1}`}
@@ -147,7 +146,7 @@ function renderBlockContent(block: ContentBlock) {
   }
 
   if (block.type === 'slider') {
-    return <SliderBlock slides={block.metadata?.slides || []} height={block.metadata?.sliderHeight} />
+    return <SliderBlock slides={block.metadata?.slides || []} />
   }
 
   if (block.type === 'section') {

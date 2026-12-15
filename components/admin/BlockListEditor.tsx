@@ -31,7 +31,6 @@ import {
   isEmptyHtml,
   LAYOUT_WIDTH_OPTIONS,
   reorderBlocks,
-  SLIDER_HEIGHT_OPTIONS,
   ALIGN_OPTIONS,
   BlockAlign,
   SliderHeight,
@@ -418,8 +417,6 @@ function BlockCard({
           <SliderEditor
             slides={block.metadata?.slides || []}
             onChange={(slides) => onMetadataChange('slides', slides)}
-            height={block.metadata?.sliderHeight || 'medium'}
-            onHeightChange={(height) => onMetadataChange('sliderHeight', height)}
           />
         )}
 
@@ -525,13 +522,9 @@ function BlockActions({
 function SliderEditor({
   slides,
   onChange,
-  height,
-  onHeightChange,
 }: {
   slides: SliderSlide[]
   onChange: (slides: SliderSlide[]) => void
-  height: SliderHeight
-  onHeightChange: (height: SliderHeight) => void
 }) {
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null)
 
@@ -567,29 +560,12 @@ function SliderEditor({
 
   return (
     <div className="space-y-3">
-      <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1.5">Slider height</label>
-        <div className="flex flex-wrap gap-2">
-          {SLIDER_HEIGHT_OPTIONS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onHeightChange(value)}
-              className={`px-3 py-1.5 text-xs rounded-md border transition-colors ${
-                height === value
-                  ? 'bg-red-600 text-white border-red-600'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-500 mt-1">
-          Pictures are resized to fit the slider without being cut off. Visitors move between slides with arrows,
-          and each slide shows its description under the picture.
-        </p>
-      </div>
+      <p className="text-xs text-gray-500">
+        Sliders are 16:9, like the hero images. Upload pictures at 1920 × 1080 pixels (or any 16:9 size) to fill the
+        slider exactly; other shapes are shown whole with plain space around them. To make a slider smaller, set this
+        block&apos;s width to half. Visitors move between slides with arrows, and each slide shows its description
+        under the picture.
+      </p>
       {slides.map((slide, index) => (
         <div key={index} className="rounded-lg border border-gray-200 bg-white p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
