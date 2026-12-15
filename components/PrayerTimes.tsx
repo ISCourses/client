@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Loader2, MapPin, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Loader2, MapPin, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -24,6 +24,7 @@ import {
   nowInTimezone,
   searchLocations
 } from '@/lib/prayer-times'
+import { downloadPrayerCalendar, hijriMonthTitle } from '@/lib/prayer-calendar-pdf'
 
 const LOCATION_KEY = 'prayerTimes.location'
 const SETTINGS_KEY = 'prayerTimes.settings'
@@ -357,6 +358,26 @@ function MonthlySchedule({
     })
   }
 
+  // Islamic months that overlap the month being viewed, for the PDF downloads
+  const hijriMonths = (days ?? [])
+    .map((d) => ({ year: d.hijri.year, month: d.hijri.month }))
+    .filter((h, i, arr) => arr.findIndex((o) => o.year === h.year && o.month === h.month) === i)
+
+  const [downloading, setDownloading] = useState('')
+  const [downloadError, setDownloadError] = useState('')
+  const download = async (h: { year: number; month: number }) => {
+    const key = `${h.year}-${h.month}`
+    setDownloading(key)
+    setDownloadError('')
+    try {
+      await downloadPrayerCalendar(location, settings, h.year, h.month)
+    } catch {
+      setDownloadError('The calendar could not be created. Please try again shortly.')
+    } finally {
+      setDownloading('')
+    }
+  }
+
   const hijriRange = days?.length
     ? [days[0].hijri, days[days.length - 1].hijri]
         .map((h) => formatHijri(h).replace(/^\d+ /, ''))
@@ -439,6 +460,32 @@ function MonthlySchedule({
           </table>
         )}
       </div>
+      {hijriMonths.length > 0 && (
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <span className="text-sm font-medium text-gray-900">Printable calendar (PDF):</span>
+          {hijriMonths.map((h) => {
+            const key = `${h.year}-${h.month}`
+            return (
+              <Button
+                key={key}
+                type="button"
+                variant="outline"
+                onClick={() => download(h)}
+                disabled={!!downloading}
+                className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
+              >
+                {downloading === key ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                {hijriMonthTitle(h.year, h.month)}
+              </Button>
+            )
+          })}
+        </div>
+      )}
+      {downloadError && <p className="mt-3 text-sm text-red-700">{downloadError}</p>}
       <p className="mt-4 text-xs text-gray-500">
         Times are for {location.name} ({location.timezone.replace(/_/g, ' ')}). Islamic dates are calculated and may
         differ by a day from local moon sighting.
