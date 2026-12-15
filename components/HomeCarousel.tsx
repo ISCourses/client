@@ -68,9 +68,9 @@ export default function HomeCarousel({ slides }: HomeCarouselProps) {
 
   return (
     <section className="bg-gray-900">
-      {/* The picture keeps one fixed shape (3:1), so every screen shows the same crop.
-          Very wide screens stop growing at 1920px so the slider doesn't get too tall. */}
-      <div className="relative mx-auto w-full max-w-[1920px] aspect-[3/1] overflow-hidden">
+      {/* The picture keeps the 16:9 shape of the hero images (1920 x 1080), so every screen
+          shows the whole picture. Very wide screens stop growing at 1920px. */}
+      <div className="relative mx-auto w-full max-w-[1920px] aspect-video overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={slide.imageUrl}

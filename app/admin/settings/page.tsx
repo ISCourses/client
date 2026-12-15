@@ -763,7 +763,7 @@ export default function AdminSettingsPage() {
                   </label>
                   {settings.homepageContent?.heroImage && (
                     <div className="relative mb-2">
-                      <img src={settings.homepageContent.heroImage} alt="Hero" className="w-full h-64 object-cover rounded-lg" />
+                      <img src={settings.homepageContent.heroImage} alt="Hero" className="w-full aspect-video object-cover rounded-lg" />
                       <Button
                         type="button"
                         variant="outline"
@@ -802,6 +802,9 @@ export default function AdminSettingsPage() {
                       </>
                     )}
                   </Button>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Shown in a 16:9 shape on every screen. Upload 1920 × 1080 pixels (or any 16:9 size) so nothing is cut off.
+                  </p>
                 </div>
               </CardContent>
             </Card>
@@ -813,8 +816,8 @@ export default function AdminSettingsPage() {
                   If you add at least one slide with an image, the homepage shows this carousel instead of the hero section above.
                   Remove all slide images to use the static hero again.
                   <span className="mt-2 block">
-                    Slides keep the same wide shape (3 wide by 1 tall) on every screen, so the crop never changes. For best
-                    results upload pictures that size, such as 2400 × 800 pixels. Pictures of a different shape are
+                    Slides keep the same 16:9 shape on every screen, so the crop never changes. Upload pictures at
+                    1920 × 1080 pixels (or any 16:9 size) and the whole picture shows. Pictures of a different shape are
                     trimmed evenly from the edges. On phones, slide text appears below the picture.
                   </span>
                 </CardDescription>
