@@ -1,5 +1,7 @@
-// Prayer times data: location search (Open-Meteo geocoding) and monthly
-// prayer schedules with Hijri dates (AlAdhan). Both are free and need no API key.
+// Prayer times data: location search (Open-Meteo geocoding, free, no API key) and monthly
+// prayer schedules with Islamic dates, calculated in the browser with the adhan library.
+
+import { CalculationMethod, CalculationParameters, Coordinates, Madhab, PrayerTimes } from 'adhan'
 
 export type PrayerLocation = {
   name: string // e.g. "Chicago, IL"
@@ -9,7 +11,7 @@ export type PrayerLocation = {
 }
 
 export type PrayerSettings = {
-  method: number // AlAdhan calculation method id
+  method: number // calculation method id (AlAdhan's numbering, kept so saved choices still work)
   school: 0 | 1 // Asr: 0 = Standard (Shafi, Maliki, Hanbali), 1 = Hanafi
 }
 
@@ -131,49 +133,101 @@ function matches(r: GeocodeResult, qualifier: string) {
 
 const monthCache = new Map<string, PrayerDay[]>()
 
-// Prayer times for every day of a month (month is 1-12)
+// adhan's built-in parameters for each AlAdhan method id the site offers
+const METHOD_PARAMS: Record<number, () => CalculationParameters> = {
+  2: CalculationMethod.NorthAmerica,
+  3: CalculationMethod.MuslimWorldLeague,
+  4: CalculationMethod.UmmAlQura,
+  5: CalculationMethod.Egyptian,
+  1: CalculationMethod.Karachi,
+  15: CalculationMethod.MoonsightingCommittee
+}
+
+function calculationParams(settings: PrayerSettings) {
+  const params = (METHOD_PARAMS[settings.method] ?? CalculationMethod.NorthAmerica)()
+  // adhan adds a minute to Dhuhr for most methods; the published tables (and AlAdhan) do not.
+  // The Moonsighting Committee's own adjustments are part of that method, so keep them.
+  if (settings.method !== 15) params.methodAdjustments = { ...params.methodAdjustments, dhuhr: 0 }
+  params.madhab = settings.school === 1 ? Madhab.Hanafi : Madhab.Shafi
+  return params
+}
+
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+// Umm al-Qura Islamic calendar (the same dates AlAdhan gave), from the browser's own calendar support
+let hijriFormat: Intl.DateTimeFormat | null = null
+function hijriDate(year: number, month: number, day: number): PrayerDay['hijri'] {
+  if (!hijriFormat) {
+    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }
+    try {
+      hijriFormat = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', options)
+    } catch {
+      hijriFormat = new Intl.DateTimeFormat('en-US-u-ca-islamic', options)
+    }
+  }
+  const parts = Object.fromEntries(
+    hijriFormat.formatToParts(new Date(Date.UTC(year, month - 1, day))).map((p) => [p.type, p.value])
+  )
+  return { day: parseInt(parts.day, 10), month: parseInt(parts.month, 10), year: parseInt(parts.year, 10) }
+}
+
+// "HH:MM" (24-hour) for a moment, in the location's time zone
+function clockTime(date: Date, timezone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value])
+  )
+  return `${parts.hour}:${parts.minute}`
+}
+
+function calculateDay(location: PrayerLocation, settings: PrayerSettings, year: number, month: number, day: number) {
+  const prayerTimes = new PrayerTimes(
+    new Coordinates(location.latitude, location.longitude),
+    new Date(year, month - 1, day),
+    calculationParams(settings)
+  )
+  const moments: Record<PrayerName, Date> = {
+    Fajr: prayerTimes.fajr,
+    Sunrise: prayerTimes.sunrise,
+    Dhuhr: prayerTimes.dhuhr,
+    Asr: prayerTimes.asr,
+    Maghrib: prayerTimes.maghrib,
+    Isha: prayerTimes.isha
+  }
+  return {
+    gregorian: { day, month, year, weekday: WEEKDAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] },
+    hijri: hijriDate(year, month, day),
+    times: Object.fromEntries(
+      PRAYER_NAMES.map((name) => [name, clockTime(moments[name], location.timezone)])
+    ) as Record<PrayerName, string>
+  }
+}
+
+function cacheKey(kind: string, location: PrayerLocation, settings: PrayerSettings, a: number, b: number) {
+  return [kind, location.latitude, location.longitude, location.timezone, settings.method, settings.school, a, b].join('|')
+}
+
+// Prayer times for every day of a month (month is 1-12). Calculated in the browser, so it
+// works without any outside service.
 export async function fetchPrayerMonth(
   location: PrayerLocation,
   settings: PrayerSettings,
   year: number,
   month: number
 ): Promise<PrayerDay[]> {
-  const params = new URLSearchParams({
-    latitude: String(location.latitude),
-    longitude: String(location.longitude),
-    method: String(settings.method),
-    school: String(settings.school)
-  })
-  const url = `https://api.aladhan.com/v1/calendar/${year}/${month}?${params}`
-  const cached = monthCache.get(url)
+  const key = cacheKey('g', location, settings, year, month)
+  const cached = monthCache.get(key)
   if (cached) return cached
-
-  const days = await loadDays(url)
-  monthCache.set(url, days)
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const days = Array.from({ length: daysInMonth }, (_, i) => calculateDay(location, settings, year, month, i + 1))
+  monthCache.set(key, days)
   return days
 }
 
-async function loadDays(url: string): Promise<PrayerDay[]> {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error('Could not load prayer times')
-  const data = await res.json()
-  return (data.data || []).map((d: any) => ({
-    gregorian: {
-      day: Number(d.date.gregorian.day),
-      month: Number(d.date.gregorian.month.number),
-      year: Number(d.date.gregorian.year),
-      weekday: d.date.gregorian.weekday.en
-    },
-    hijri: {
-      day: Number(d.date.hijri.day),
-      month: Number(d.date.hijri.month.number),
-      year: Number(d.date.hijri.year)
-    },
-    times: Object.fromEntries(
-      PRAYER_NAMES.map((name) => [name, String(d.timings[name]).slice(0, 5)]) // drop " (CDT)"
-    ) as Record<PrayerName, string>
-  }))
-}
+// A known date to start from: 1 Rabi' Al-Thani 1448 was 12 September 2026
+const HIJRI_ANCHOR = { year: 1448, month: 4, utc: Date.UTC(2026, 8, 12) }
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // Prayer times for every day of an Islamic month (month is 1-12)
 export async function fetchHijriMonth(
@@ -182,17 +236,22 @@ export async function fetchHijriMonth(
   hijriYear: number,
   hijriMonth: number
 ): Promise<PrayerDay[]> {
-  const params = new URLSearchParams({
-    latitude: String(location.latitude),
-    longitude: String(location.longitude),
-    method: String(settings.method),
-    school: String(settings.school)
-  })
-  const url = `https://api.aladhan.com/v1/hijriCalendar/${hijriYear}/${hijriMonth}?${params}`
-  const cached = monthCache.get(url)
+  const key = cacheKey('h', location, settings, hijriYear, hijriMonth)
+  const cached = monthCache.get(key)
   if (cached) return cached
-  const days = await loadDays(url)
-  monthCache.set(url, days)
+
+  // Estimate where the month starts (months average 29.53 days), then scan around it
+  const monthsAway = (hijriYear - HIJRI_ANCHOR.year) * 12 + (hijriMonth - HIJRI_ANCHOR.month)
+  const estimate = HIJRI_ANCHOR.utc + Math.round(monthsAway * 29.530589) * DAY_MS
+  const days: PrayerDay[] = []
+  for (let offset = -20; offset <= 50; offset++) {
+    const d = new Date(estimate + offset * DAY_MS)
+    const [y, m, day] = [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]
+    const h = hijriDate(y, m, day)
+    if (h.year === hijriYear && h.month === hijriMonth) days.push(calculateDay(location, settings, y, m, day))
+    else if (days.length) break
+  }
+  monthCache.set(key, days)
   return days
 }
 
