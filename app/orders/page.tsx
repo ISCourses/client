@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Download, Package } from 'lucide-react'
+import { Download, Package, PlayCircle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Navbar from '@/components/Navbar'
@@ -18,13 +18,14 @@ import {
   formatMoney,
   orderNumber,
 } from '@/lib/orders'
+import type { Book } from '@/types/book'
 
 export default function MyOrdersPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [orders, setOrders] = useState<Order[] | null>(null)
-  // Every PDF the member owns, paid or free
-  const [library, setLibrary] = useState<{ _id: string; title: string; author?: string; hasPdf?: boolean }[]>([])
+  // Every PDF and video the member owns, paid or free
+  const [library, setLibrary] = useState<Book[]>([])
 
   useEffect(() => {
     if (loading) return
@@ -38,7 +39,7 @@ export default function MyOrdersPage() {
       .catch(() => setOrders([]))
     api
       .get('/books/user/purchased')
-      .then((response) => setLibrary(response.data.filter((book: { hasPdf?: boolean }) => book.hasPdf)))
+      .then((response) => setLibrary(response.data.filter((book: Book) => (book.productType === 'video' ? book.hasVideo : book.hasPdf))))
       .catch(() => setLibrary([]))
   }, [loading, user, router])
 
@@ -50,8 +51,8 @@ export default function MyOrdersPage() {
 
         {library.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-2xl font-bold text-gray-900 mb-1">My downloads</h2>
-            <p className="text-sm text-gray-600 mb-4">Download your PDFs any time while logged in.</p>
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">My downloads and videos</h2>
+            <p className="text-sm text-gray-600 mb-4">Open them any time while logged in.</p>
             <Card>
               <CardContent className="p-0 divide-y divide-gray-200">
                 {library.map((book) => (
@@ -63,10 +64,17 @@ export default function MyOrdersPage() {
                       {book.author && <p className="text-sm text-gray-500">{book.author}</p>}
                     </div>
                     <Button asChild size="sm" className="bg-red-600 hover:bg-red-700 text-white">
-                      <Link href={`/books/${book._id}/download`}>
-                        <Download className="h-4 w-4 mr-1.5" />
-                        Download
-                      </Link>
+                      {book.productType === 'video' ? (
+                        <Link href={`/books/${book._id}/watch`}>
+                          <PlayCircle className="h-4 w-4 mr-1.5" />
+                          Watch
+                        </Link>
+                      ) : (
+                        <Link href={`/books/${book._id}/download`}>
+                          <Download className="h-4 w-4 mr-1.5" />
+                          Download
+                        </Link>
+                      )}
                     </Button>
                   </div>
                 ))}
@@ -115,7 +123,7 @@ export default function MyOrdersPage() {
                       {order.items.map((item) => (
                         <li key={item.book} className="flex justify-between gap-4">
                           <span>
-                            {item.productType === 'digital' ? (
+                            {item.productType !== 'physical' ? (
                               <Link href={`/books/${item.book}`} className="text-red-600 hover:underline">
                                 {item.title}
                               </Link>

@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usePublicSettings } from '@/contexts/PublicSettingsContext'
 import { Button } from '@/components/ui/button'
 import { BookOpen, User, LogOut, ChevronDown, Menu, X } from 'lucide-react'
+import CartLink from '@/components/CartLink'
 import { NavItem, normalizeNavItems } from '@/lib/site-nav'
 import { useEffect, useState } from 'react'
 
@@ -178,6 +179,7 @@ export default function Navbar() {
 
           {/* Desktop account buttons */}
           <div className="hidden md:flex items-center space-x-4">
+            <CartLink />
             {user ? (
               <div className="flex items-center space-x-4">
                 <Link href="/profile">
@@ -207,6 +209,7 @@ export default function Navbar() {
 
           {/* Phone: Sign Up (when logged out) and the menu button */}
           <div className="flex items-center gap-2 md:hidden">
+            <CartLink />
             {!user && (
               <Link href="/register">
                 <Button size="sm">Sign Up</Button>

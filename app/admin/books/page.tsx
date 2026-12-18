@@ -56,13 +56,13 @@ export default function AdminBooksPage() {
   }
 
   const handleDeleteBook = async (bookId: string) => {
-    if (!confirm('Are you sure you want to delete this book? This action cannot be undone.')) {
+    if (!confirm('Delete this product? This cannot be undone. Anyone who already owns it as a download or video will keep it.')) {
       return
     }
 
     try {
-      await api.delete(`/books/${bookId}`)
-      toast.success('Book deleted successfully')
+      const response = await api.delete(`/books/${bookId}`)
+      toast.success(response.data.message)
       fetchBooks()
     } catch (error) {
       console.error('Failed to delete book:', error)

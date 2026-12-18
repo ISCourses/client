@@ -47,7 +47,7 @@ export default function EditCoursePage() {
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false)
   const [galleryImages, setGalleryImages] = useState<string[]>([])
   const [uploadingGallery, setUploadingGallery] = useState(false)
-  const [videos, setVideos] = useState<Array<{url: string, title: string, description: string}>>([])
+  const [videos, setVideos] = useState<Array<{url: string, viewUrl?: string, title: string, description: string}>>([])
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [pdfs, setPdfs] = useState<Array<{url: string, title: string, allowView: boolean, allowDownload: boolean}>>([])
   const [uploadingPdf, setUploadingPdf] = useState(false)
@@ -615,7 +615,7 @@ export default function EditCoursePage() {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
-                      <video src={video.url} controls className="w-full rounded-lg" />
+                      <video src={video.viewUrl || video.url} controls className="w-full rounded-lg" />
                     </div>
                   ))}
                   <div>

@@ -1,11 +1,20 @@
+import type { ProductType } from '@/types/book'
+
+export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
+  digital: 'PDF download',
+  video: 'Video',
+  physical: 'Ships to you',
+}
+
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'
 
 export interface OrderItem {
   book: string
   title: string
-  productType: 'digital' | 'physical'
+  productType: ProductType
   unitPrice: number
   quantity: number
+  accessRemovedAt?: string | null
 }
 
 export interface Order {
@@ -32,6 +41,9 @@ export interface Order {
   carrier?: string
   trackingNumber?: string
   createdAt: string
+  stripePaymentIntentId?: string
+  refundedAmount?: number
+  refundedAt?: string
   paidAt?: string
   shippedAt?: string
 }

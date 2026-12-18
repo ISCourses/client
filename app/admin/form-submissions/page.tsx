@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import AdminSidebar from '@/components/AdminSidebar'
+import RefundNote from '@/components/admin/RefundNote'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -23,7 +24,8 @@ interface FormSubmission {
   donationFrequency?: string
   donationAmount?: number
   // '' = saved before online payments were set up
-  paymentStatus?: '' | 'pending' | 'paid' | 'cancelled'
+  paymentStatus?: '' | 'pending' | 'paid' | 'cancelled' | 'refunded'
+  refunds?: { paymentIntentId: string; amount: number; refundedAt: string }[]
   amountPaid?: number | null
   paidAt?: string | null
   cancelledAt?: string | null
@@ -117,6 +119,7 @@ export default function FormSubmissionsPage() {
           </TabsList>
 
           <TabsContent value={tab}>
+            {tab === 'donate' && <RefundNote donations />}
             {tab === 'donate' && (
               <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
                 <input
@@ -192,10 +195,18 @@ export default function FormSubmissionsPage() {
                                 {s.cancelledAt ? ` ${new Date(s.cancelledAt).toLocaleDateString()}` : ''}
                               </Badge>
                             )}
+                            {s.paymentStatus === 'refunded' && (
+                              <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100">Refunded</Badge>
+                            )}
                             {!s.paymentStatus && (
                               <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100">Request only (not paid online)</Badge>
                             )}
                           </p>
+                          {s.refunds?.map((r) => (
+                            <p key={r.paymentIntentId} className="text-sm text-purple-800">
+                              ${r.amount.toFixed(2)} refunded in Stripe on {new Date(r.refundedAt).toLocaleDateString()}
+                            </p>
+                          ))}
                         </div>
                       )}
                     </CardContent>

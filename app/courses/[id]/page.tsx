@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Clock, Users, Star, BookOpen, Play, CheckCircle, Youtube, Image, Video, FileText, Download, Eye } from 'lucide-react'
+import { Clock, Users, Star, BookOpen, Play, CheckCircle, Lock, Youtube, Image, Video, FileText, Download, Eye } from 'lucide-react'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import { useAuth } from '@/contexts/AuthContext'
@@ -34,13 +34,18 @@ interface Course {
   thumbnail?: string
   youtubeLiveUrl?: string
   galleryImages?: string[]
+  // What enrolled members get, when this visitor isn't enrolled
+  locked?: { videos: number; pdfs: number; liveStream: boolean }
   videos?: Array<{
     url: string
+    viewUrl?: string
     title: string
     description: string
   }>
   pdfs?: Array<{
     url: string
+    viewUrl?: string
+    downloadUrl?: string
     title: string
     allowView: boolean
     allowDownload: boolean
@@ -63,11 +68,13 @@ export default function CourseDetailPage() {
     }
   }, [])
 
+  // Also reloads when logging in or out, because members get more of the course
   useEffect(() => {
     if (params.id) {
       fetchCourse()
     }
-  }, [params.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id, user?.id])
 
   useEffect(() => {
     if (course && user) {
@@ -194,6 +201,15 @@ export default function CourseDetailPage() {
       </div>
     )
   }
+
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+  const lockedItems = course.locked
+    ? [
+        course.locked.videos ? plural(course.locked.videos, 'video') : '',
+        course.locked.pdfs ? plural(course.locked.pdfs, 'PDF') : '',
+        course.locked.liveStream ? 'the live stream' : '',
+      ].filter(Boolean)
+    : []
 
   return (
     <div className="min-h-screen bg-white">
@@ -362,7 +378,7 @@ export default function CourseDetailPage() {
                       )}
                       <div className="aspect-video rounded-lg overflow-hidden">
                         <video 
-                          src={video.url} 
+                          src={video.viewUrl || video.url} 
                           controls 
                           className="w-full h-full"
                         />
@@ -398,7 +414,7 @@ export default function CourseDetailPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => window.open(pdf.url, '_blank')}
+                              onClick={() => window.open(pdf.viewUrl || pdf.url, '_blank')}
                               className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
                             >
                               <Eye className="h-4 w-4 mr-2" />
@@ -411,7 +427,7 @@ export default function CourseDetailPage() {
                               size="sm"
                               onClick={() => {
                                 const link = document.createElement('a')
-                                link.href = pdf.url
+                                link.href = pdf.downloadUrl || pdf.url
                                 link.download = pdf.title || `document-${index + 1}.pdf`
                                 link.click()
                               }}
@@ -438,6 +454,12 @@ export default function CourseDetailPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                {course.locked && (
+                  <p className="mb-4 flex items-center gap-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                    <Lock className="h-4 w-4 shrink-0 text-gray-500" />
+                    Enroll to open the lessons{lockedItems.length ? `, plus ${lockedItems.join(', ')}` : ''}.
+                  </p>
+                )}
                 <div className="space-y-3">
                   {course.lessons.map((lesson, index) => (
                     <div key={lesson._id} className="flex items-center space-x-3 p-3 border rounded-lg">

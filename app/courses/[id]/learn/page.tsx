@@ -39,6 +39,7 @@ interface Quiz {
   questions: any[]
   timeLimit: number
   passingScore: number
+  maxAttempts?: number
 }
 
 interface Course {
@@ -69,6 +70,7 @@ export default function CourseLearnPage() {
   const [quizResults, setQuizResults] = useState<any>(null)
   const [submittingQuiz, setSubmittingQuiz] = useState(false)
   const [previousAttempt, setPreviousAttempt] = useState<any>(null)
+  const [attemptsUsed, setAttemptsUsed] = useState(0)
   const [loadingPreviousAttempt, setLoadingPreviousAttempt] = useState(false)
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function CourseLearnPage() {
     // Only redirect if auth has finished loading and there's no user
     if (!user) {
       toast.error('Please login to access course content')
-      router.push('/login')
+      router.push(`/login?next=${encodeURIComponent(`/courses/${params.id}/learn`)}`)
       return
     }
     
@@ -352,6 +354,7 @@ export default function CourseLearnPage() {
     setQuizAnswers({})
     setQuizResults(null)
     setPreviousAttempt(null)
+    setAttemptsUsed(0)
     
     // Fetch previous quiz attempts for this quiz
     await fetchPreviousQuizAttempt(quiz._id)
@@ -372,6 +375,8 @@ export default function CourseLearnPage() {
         return attemptQuizId === quizId || attemptQuizId?.toString() === quizId
       })
       
+      setAttemptsUsed(quizAttempts.length)
+
       if (quizAttempts.length > 0) {
         // Get the most recent attempt (last one in array, or sort by attemptedAt)
         const mostRecent = quizAttempts.sort((a: any, b: any) => {
@@ -389,7 +394,8 @@ export default function CourseLearnPage() {
             score: mostRecent.score,
             totalQuestions: mostRecent.totalQuestions,
             passed: mostRecent.score >= (quiz.passingScore || 70),
-            answers: mostRecent.answers || []
+            answers: mostRecent.answers || [],
+            review: mostRecent.review || []
           })
           
           // Restore the answers that were selected
@@ -761,7 +767,7 @@ export default function CourseLearnPage() {
                               Score: {quizResults.score}%
                             </p>
                             <p className="text-sm text-gray-600">
-                              {quizResults.score} out of {quizResults.totalQuestions} questions correct
+                              {quizResults.answers.filter((a: any) => a.isCorrect).length} out of {quizResults.totalQuestions} questions correct
                             </p>
                             <p className="text-sm text-gray-600 mt-2">
                               Passing Score: {currentQuiz.passingScore || 70}%
@@ -778,8 +784,12 @@ export default function CourseLearnPage() {
                             )
                             const userAnswer = resultAnswer?.selectedAnswer || quizAnswers[index]
                             const isCorrect = resultAnswer?.isCorrect || false
-                            const correctAnswer = question.correctAnswer
-                            const correctAnswers = question.correctAnswers || []
+                            // Answers arrive with the result, never with the quiz itself
+                            const review = quizResults.review?.find(
+                              (r: any) => r.questionId?.toString() === question._id?.toString()
+                            )
+                            const correctAnswer = review?.correctAnswer
+                            const correctAnswers = review?.correctAnswers || []
 
                             // Format user answer for display
                             let userAnswerText = ''
@@ -858,10 +868,10 @@ export default function CourseLearnPage() {
                                     )}
                                   </div>
                                 )}
-                                {question.explanation && (
+                                {review?.explanation && (
                                   <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded">
                                     <p className="text-sm text-blue-800">
-                                      <strong>Explanation:</strong> {question.explanation}
+                                      <strong>Explanation:</strong> {review.explanation}
                                     </p>
                                   </div>
                                 )}
@@ -877,16 +887,22 @@ export default function CourseLearnPage() {
                           >
                             Back to Lessons
                           </Button>
-                          <Button 
-                            onClick={() => {
-                              setQuizResults(null)
-                              setQuizAnswers({})
-                              setPreviousAttempt(null)
-                            }}
-                            className="bg-red-600 hover:bg-red-700"
-                          >
-                            Retake Quiz
-                          </Button>
+                          {user?.role !== 'admin' && currentQuiz.maxAttempts && attemptsUsed >= currentQuiz.maxAttempts ? (
+                            <p className="self-center text-sm text-gray-600">
+                              You&apos;ve used all {currentQuiz.maxAttempts} attempts.
+                            </p>
+                          ) : (
+                            <Button 
+                              onClick={() => {
+                                setQuizResults(null)
+                                setQuizAnswers({})
+                                setPreviousAttempt(null)
+                              }}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              Retake Quiz
+                            </Button>
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -900,7 +916,7 @@ export default function CourseLearnPage() {
                           <div key={question._id || index} className="border rounded-lg p-4">
                             <h5 className="font-medium text-gray-900 mb-3">
                               Question {index + 1}: {question.question}
-                              {questionType === 'text' || questionType === 'textarea' ? (
+                              {questionType === 'textarea' ? (
                                 <span className="ml-2 text-xs text-gray-500">(Manual grading)</span>
                               ) : null}
                             </h5>
@@ -965,8 +981,8 @@ export default function CourseLearnPage() {
                               </div>
                             )}
 
-                            {/* Text */}
-                            {questionType === 'text' && (
+                            {/* Text and fill in the blank */}
+                            {(questionType === 'text' || questionType === 'fill-in-blank') && (
                               <input
                                 type="text"
                                 value={currentAnswer || ''}
@@ -1040,7 +1056,7 @@ export default function CourseLearnPage() {
                       <div 
                         className="rich-text text-gray-700 leading-relaxed"
                         dangerouslySetInnerHTML={{ 
-                          __html: currentLesson.content.replace(/\n/g, '<br />') 
+                          __html: (currentLesson.content || '').replace(/\n/g, '<br />') 
                         }}
                       />
                     </div>

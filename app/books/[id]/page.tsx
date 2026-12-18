@@ -7,40 +7,15 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { BookOpen, Star, ShoppingCart, Download, ArrowLeft, Clock, User, Calendar, Truck } from 'lucide-react'
+import { BookOpen, Star, ShoppingCart, Download, User, Calendar, Truck, PlayCircle } from 'lucide-react'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
+import { isFreeProduct, useBuy } from '@/lib/use-buy'
+import type { Book } from '@/types/book'
 import { usePublicSettings } from '@/contexts/PublicSettingsContext'
-
-interface Book {
-  _id: string
-  title: string
-  author?: string
-  description: string
-  category: string
-  price: number
-  currency: string
-  language: string
-  pages?: number
-  isbn: string
-  publisher?: string
-  publicationYear?: number
-  coverImage: string
-  productType?: 'digital' | 'physical'
-  // The PDF link itself is never sent to the browser; downloads go through /books/:id/download
-  hasPdf?: boolean
-  isPurchased?: boolean
-  isFeatured: boolean
-  tags: string[]
-  rating: {
-    average: number
-    count: number
-  }
-  downloads: number
-}
 
 export default function BookDetailPage() {
   const params = useParams()
@@ -48,7 +23,8 @@ export default function BookDetailPage() {
   const router = useRouter()
   const [book, setBook] = useState<Book | null>(null)
   const [loading, setLoading] = useState(true)
-  const [purchasing, setPurchasing] = useState(false)
+  const { buyNow, addItem, busyId } = useBuy()
+  const purchasing = !!busyId
   const [isPurchased, setIsPurchased] = useState(false)
   const [showPdfViewer, setShowPdfViewer] = useState(false)
   const [pdfUrl, setPdfUrl] = useState('')
@@ -75,44 +51,31 @@ export default function BookDetailPage() {
       setIsPurchased(!!response.data.isPurchased)
     } catch (error) {
       console.error('Failed to fetch book:', error)
-      toast.error('Failed to load book')
+      toast.error('Failed to load product')
     } finally {
       setLoading(false)
     }
   }
 
   const isPhysical = book?.productType === 'physical'
-  const isFree = !!book && (!book.price || book.price <= 0)
-  const canRead = !!book?.hasPdf && !isPhysical && (isPurchased || isFree)
+  const isVideo = book?.productType === 'video'
+  const isFree = !!book && isFreeProduct(book)
+  const canRead = !!book?.hasPdf && !isPhysical && !isVideo && (isPurchased || isFree)
+  const storeRate = shipping?.mode === 'flat' ? Number(shipping.flatRate) || 0 : 0
+  const shipsAlone = book?.shippingPrice ?? storeRate
+  const shipsWithOthers = book?.shippingPrice != null ? book.shippingPriceWithOthers ?? shipsAlone : 0
   const shippingNote =
-    shipping?.mode === 'flat' && (shipping.flatRate || 0) > 0
-      ? `+ $${Number(shipping.flatRate).toFixed(2)} shipping`
+    shipsAlone > 0
+      ? `+ $${shipsAlone.toFixed(2)} shipping` +
+        (shipsWithOthers < shipsAlone
+          ? shipsWithOthers > 0
+            ? ` ($${shipsWithOthers.toFixed(2)} with other items)`
+            : ' (free with other items)'
+          : '')
       : 'Free shipping'
 
   const handlePurchase = async () => {
-    if (!user) {
-      toast.error('Please log in to buy this product')
-      router.push('/login')
-      return
-    }
-
-    setPurchasing(true)
-    try {
-      if (isFree && !isPhysical) {
-        // Free digital products are added to the account directly
-        await api.post(`/books/${book!._id}/purchase`)
-        setIsPurchased(true)
-        toast.success('Added to your library!')
-        return
-      }
-      // Everything else goes to Stripe's secure checkout page
-      const response = await api.post('/orders/checkout', { bookId: book!._id })
-      window.location.href = response.data.url
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Could not start checkout')
-    } finally {
-      setPurchasing(false)
-    }
+    if (book && (await buyNow(book))) setIsPurchased(true)
   }
 
   // Download links expire after a few minutes, so fetch a fresh one each time
@@ -193,7 +156,7 @@ export default function BookDetailPage() {
         <Navbar />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Book not found</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">Product not found</h1>
             <Link href="/books">
               <Button>Back to Products</Button>
             </Link>
@@ -250,7 +213,13 @@ export default function BookDetailPage() {
                     {isPhysical && (
                       <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-700">
                         <Truck className="h-4 w-4" />
-                        Printed book · {shippingNote}
+                        {shippingNote}
+                      </p>
+                    )}
+                    {isVideo && (
+                      <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-700">
+                        <PlayCircle className="h-4 w-4" />
+                        Video · watch on this site
                       </p>
                     )}
                   </div>
@@ -258,9 +227,17 @@ export default function BookDetailPage() {
                   {isPurchased && !isPhysical ? (
                     <div className="text-center space-y-2">
                       <div className="bg-green-100 text-green-600 px-4 py-2 rounded-lg mb-4">
-                        ✓ You own this book
+                        ✓ You own this {isVideo ? 'video' : 'product'}
                       </div>
-                      {book.hasPdf && (
+                      {isVideo && book.hasVideo && (
+                        <Button asChild className="w-full">
+                          <Link href={`/books/${book._id}/watch`}>
+                            <PlayCircle className="h-4 w-4 mr-2" />
+                            Watch video
+                          </Link>
+                        </Button>
+                      )}
+                      {!isVideo && book.hasPdf && (
                         <Button 
                           className="w-full" 
                           variant="outline"
@@ -272,23 +249,20 @@ export default function BookDetailPage() {
                       )}
                     </div>
                   ) : (
-                    <Button 
-                      onClick={handlePurchase}
-                      disabled={purchasing}
-                      className="w-full"
-                    >
-                      {purchasing ? (
-                        'Processing...'
-                      ) : (
-                        <>
+                    <div className="space-y-2">
+                      <Button onClick={handlePurchase} disabled={purchasing} className="w-full">
+                        {purchasing ? 'Processing...' : isFree ? 'Get for free' : `Buy Now - $${book.price}`}
+                      </Button>
+                      {!isFree && (
+                        <Button variant="outline" onClick={() => addItem(book)} className="w-full">
                           <ShoppingCart className="h-4 w-4 mr-2" />
-                          {isFree && !isPhysical ? 'Get for free' : `Buy Now - $${book.price}`}
-                        </>
+                          Add to cart
+                        </Button>
                       )}
-                    </Button>
+                    </div>
                   )}
 
-                  {!isPhysical && (
+                  {!isPhysical && !isVideo && (
                     <div className="text-center text-sm text-gray-500">
                       {book.downloads} downloads
                     </div>
@@ -302,7 +276,7 @@ export default function BookDetailPage() {
           <div className="lg:col-span-2 space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Book Description</CardTitle>
+                <CardTitle>Description</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700 leading-relaxed">{book.description}</p>
@@ -311,7 +285,7 @@ export default function BookDetailPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Book Details</CardTitle>
+                <CardTitle>Details</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -358,13 +332,15 @@ export default function BookDetailPage() {
                       <p className="text-sm text-gray-600">{book.language}</p>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-3">
-                    <BookOpen className="h-5 w-5 text-gray-400" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">ISBN</p>
-                      <p className="text-sm text-gray-600">{book.isbn}</p>
+                  {book.isbn ? (
+                    <div className="flex items-center space-x-3">
+                      <BookOpen className="h-5 w-5 text-gray-400" />
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">ISBN</p>
+                        <p className="text-sm text-gray-600">{book.isbn}</p>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -375,7 +351,7 @@ export default function BookDetailPage() {
               </CardHeader>
               <CardContent>
                 <div className="flex flex-wrap gap-2">
-                  {book.tags.map((tag, index) => (
+                  {(book.tags || []).map((tag, index) => (
                     <Badge key={index} variant="outline" className="bg-gray-100">
                       {tag}
                     </Badge>
@@ -461,7 +437,7 @@ export default function BookDetailPage() {
             )}
 
             {/* Message for paid digital books not yet bought */}
-            {book.hasPdf && !isPhysical && !isPurchased && !isFree && (
+            {book.hasPdf && !isPhysical && !isVideo && !isPurchased && !isFree && (
               <Card>
                 <CardContent className="pt-6">
                   <div className="text-center py-8">
