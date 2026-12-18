@@ -10,9 +10,11 @@ import { Input } from '@/components/ui/input'
 import { ArrowLeft, Save, Loader2, Upload, X, Image, FileText } from 'lucide-react'
 import Link from 'next/link'
 import AdminSidebar from '@/components/AdminSidebar'
+import ProductVideoUpload from '@/components/admin/ProductVideoUpload'
 import api from '@/lib/api'
 import { useCategoryNames, withCurrentCategory } from '@/lib/use-categories'
 import toast from 'react-hot-toast'
+import type { ProductType } from '@/types/book'
 
 interface BookForm {
   title: string
@@ -27,7 +29,9 @@ interface BookForm {
   publisher: string
   publicationYear: number | ''
   coverImage: string
-  productType: 'digital' | 'physical'
+  productType: ProductType
+  shippingPrice: number | ''
+  shippingPriceWithOthers: number | ''
   pdfFile: string
   tags: string
   isPublished: boolean
@@ -43,6 +47,8 @@ export default function NewBookPage() {
   const [uploadingCover, setUploadingCover] = useState(false)
   const [pdfFile, setPdfFile] = useState('')
   const [uploadingPdf, setUploadingPdf] = useState(false)
+  const [videoFile, setVideoFile] = useState('')
+  const [uploadingVideo, setUploadingVideo] = useState(false)
   const coverInputRef = useRef<HTMLInputElement>(null)
   const pdfInputRef = useRef<HTMLInputElement>(null)
 
@@ -54,6 +60,8 @@ export default function NewBookPage() {
   } = useForm<BookForm>({
     defaultValues: {
       productType: 'digital',
+      shippingPrice: '',
+      shippingPriceWithOthers: '',
       currency: 'USD',
       language: 'English',
       isPublished: false,
@@ -62,6 +70,8 @@ export default function NewBookPage() {
     }
   })
 
+  // react-hook-form gives '' until a number is typed
+  const hasOwnShipping = `${watch('shippingPrice') ?? ''}` !== ''
   const categoryOptions = withCurrentCategory(categoryNames, watch('category'))
 
   const handleCoverImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,12 +145,22 @@ export default function NewBookPage() {
   }
 
   const onSubmit = async (data: BookForm) => {
+    if (data.productType === 'video' && data.isPublished && !videoFile) {
+      toast.error('Upload the video before publishing, or save it as a draft')
+      return
+    }
+    const shippingPrice = data.productType === 'physical' && data.shippingPrice !== '' ? Number(data.shippingPrice) : null
     setSubmitting(true)
     try {
       const bookData = {
         ...data,
         coverImage: coverImage || data.coverImage, // Use uploaded cover if available, otherwise use URL
         pdfFile: pdfFile || data.pdfFile, // Use uploaded PDF if available, otherwise use URL
+        videoFile,
+        // Blank shipping prices fall back to Settings → Shipping
+        shippingPrice,
+        shippingPriceWithOthers:
+          shippingPrice !== null && data.shippingPriceWithOthers !== '' ? Number(data.shippingPriceWithOthers) : null,
         tags: data.tags ? data.tags.split(',').map(tag => tag.trim()) : [],
         // Leave ISBN out when blank: the database requires unique ISBNs, and an empty one counts as a value
         isbn: data.isbn?.trim() || undefined,
@@ -149,7 +169,7 @@ export default function NewBookPage() {
         publicationYear: data.publicationYear ? Number(data.publicationYear) : null
       }
       await api.post('/books', bookData)
-      toast.success('Book created successfully!')
+      toast.success('Product created successfully!')
       router.push('/admin/books')
     } catch (error: any) {
       console.error('Failed to create book:', error)
@@ -191,14 +211,14 @@ export default function NewBookPage() {
               </Button>
             </Link>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Create New Book</h1>
-          <p className="text-gray-600">Add a new book to the library</p>
+          <h1 className="text-3xl font-bold text-gray-900">Create New Product</h1>
+          <p className="text-gray-600">Add a PDF, video or physical item</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card className="bg-white border-gray-200">
             <CardHeader>
-              <CardTitle className="text-gray-900">Book Information</CardTitle>
+              <CardTitle className="text-gray-900">Product Information</CardTitle>
               <CardDescription className="text-gray-600">
                 Fill in the book details
               </CardDescription>
@@ -258,14 +278,57 @@ export default function NewBookPage() {
                   className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500"
                 >
                   <option value="digital">Digital (PDF download)</option>
-                  <option value="physical">Printed book (shipped to the buyer)</option>
+                  <option value="video">Video (watched on this site)</option>
+                  <option value="physical">Physical item (shipped to the buyer)</option>
                 </select>
                 <p className="mt-1 text-xs text-gray-500">
                   {watch('productType') === 'physical'
-                    ? 'Buyers enter a shipping address at checkout. Shipping cost is set in Settings → Shipping.'
+                    ? 'Buyers enter a shipping address at checkout.'
+                    : watch('productType') === 'video'
+                    ? 'Buyers watch it on this site from their account after paying.'
                     : 'Buyers download the PDF after paying (free products: after logging in).'}
                 </p>
               </div>
+
+              {watch('productType') === 'physical' && (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-900 mb-2">Shipping when bought alone ($)</label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        {...register('shippingPrice', { min: { value: 0, message: 'Shipping can’t be negative' } })}
+                        placeholder="Use store setting"
+                        className="bg-white border-gray-300 text-gray-900 placeholder-gray-400"
+                      />
+                      {errors.shippingPrice && <p className="mt-1 text-sm text-red-400">{errors.shippingPrice.message}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-900 mb-2">
+                        Shipping with other items ($ each)
+                      </label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={!hasOwnShipping}
+                        {...register('shippingPriceWithOthers', { min: { value: 0, message: 'Shipping can’t be negative' } })}
+                        placeholder={hasOwnShipping ? 'Same as alone' : 'Set the first price to use this'}
+                        className="bg-white border-gray-300 text-gray-900 placeholder-gray-400"
+                      />
+                      {errors.shippingPriceWithOthers && (
+                        <p className="mt-1 text-sm text-red-400">{errors.shippingPriceWithOthers.message}</p>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500">
+                    The item in an order with the highest shipping pays its full price; every other item, including extra
+                    copies, pays its “with other items” price. Enter 0 for free. Leave both blank to use Settings → Shipping.
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -300,7 +363,7 @@ export default function NewBookPage() {
                       required: 'Price is required',
                       min: 0,
                       validate: (v, values) =>
-                        values.productType !== 'physical' || Number(v) >= 0.5 || 'Printed books need a price of at least $0.50'
+                        values.productType !== 'physical' || Number(v) >= 0.5 || 'Physical items need a price of at least $0.50'
                     })}
                     placeholder="0.00"
                     className="bg-white border-gray-300 text-gray-900 placeholder-gray-400"
@@ -461,7 +524,15 @@ export default function NewBookPage() {
                   </div>
                 </div>
 
-                {watch('productType') !== 'physical' && (
+                {watch('productType') === 'video' && (
+                  <ProductVideoUpload
+                    value={videoFile}
+                    onChange={setVideoFile}
+                    onUploadingChange={setUploadingVideo}
+                  />
+                )}
+
+                {watch('productType') === 'digital' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
                     PDF File
@@ -607,7 +678,7 @@ export default function NewBookPage() {
             </Link>
             <Button 
               type="submit" 
-              disabled={submitting}
+              disabled={submitting || uploadingVideo}
               className="bg-red-600 text-white hover:bg-red-700"
             >
               {submitting ? (
@@ -618,7 +689,7 @@ export default function NewBookPage() {
               ) : (
                 <>
                   <Save className="h-4 w-4 mr-2" />
-                  Create Book
+                  Create Product
                 </>
               )}
             </Button>

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import api from '@/lib/api'
+import { removeFromCart } from '@/lib/cart'
 import { useAuth } from '@/contexts/AuthContext'
 import { Order, formatAddress, formatMoney, orderNumber } from '@/lib/orders'
 
@@ -34,6 +35,7 @@ function OrderSuccess() {
     const confirm = async (attempt: number) => {
       try {
         const response = await api.post('/orders/confirm', { sessionId })
+        removeFromCart(response.data.order.items.map((item: { book: string }) => item.book))
         if (!cancelled) setOrder(response.data.order)
       } catch (err: any) {
         if (cancelled) return
@@ -75,7 +77,7 @@ function OrderSuccess() {
   }
 
   const address = formatAddress(order.shippingAddress)
-  const digitalItem = order.items.find((item) => item.productType === 'digital')
+  const onlineItems = order.items.filter((item) => item.productType !== 'physical')
 
   return (
     <Card>
@@ -122,9 +124,18 @@ function OrderSuccess() {
         )}
 
         <div className="flex flex-wrap justify-center gap-3">
-          {digitalItem && (
+          {onlineItems.length === 1 && (
             <Button asChild className="bg-red-600 hover:bg-red-700 text-white">
-              <Link href={`/books/${digitalItem.book}/download`}>Download now</Link>
+              {onlineItems[0].productType === 'video' ? (
+                <Link href={`/books/${onlineItems[0].book}/watch`}>Watch now</Link>
+              ) : (
+                <Link href={`/books/${onlineItems[0].book}/download`}>Download now</Link>
+              )}
+            </Button>
+          )}
+          {onlineItems.length > 1 && (
+            <Button asChild className="bg-red-600 hover:bg-red-700 text-white">
+              <Link href="/orders">Open my downloads and videos</Link>
             </Button>
           )}
           <Button asChild variant="outline">

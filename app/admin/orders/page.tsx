@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Package, Truck } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import AdminSidebar from '@/components/AdminSidebar'
+import RefundNote, { CheckRefundButton } from '@/components/admin/RefundNote'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -22,7 +23,7 @@ import {
 
 const FILTERS: { value: string; label: string }[] = [
   { value: '', label: 'All paid orders' },
-  { value: 'paid', label: 'Paid — needs shipping' },
+  { value: 'paid', label: 'Paid' },
   { value: 'shipped', label: 'Shipped' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -72,6 +73,17 @@ export default function AdminOrdersPage() {
     }
   }
 
+  const setAccess = async (order: Order, item: Order['items'][number], hasAccess: boolean) => {
+    if (!hasAccess && !confirm(`Remove "${item.title}" from ${order.customerName || 'this buyer'}'s account?`)) return
+    try {
+      const response = await api.put(`/orders/${order._id}/access`, { bookId: item.book, hasAccess })
+      toast.success(response.data.message)
+      fetchOrders()
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to update access')
+    }
+  }
+
   const startShipping = (order: Order) => {
     setShippingFor(order._id)
     setCarrier(order.carrier || '')
@@ -87,7 +99,7 @@ export default function AdminOrdersPage() {
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
-            <p className="text-gray-600">Product purchases. Ship printed books and add tracking here.</p>
+            <p className="text-gray-600">Product purchases. Ship physical items and add tracking here.</p>
           </div>
           <select
             value={filter}
@@ -104,9 +116,7 @@ export default function AdminOrdersPage() {
         <Card className="bg-white border-gray-200">
           <CardHeader>
             <CardTitle className="text-gray-900">{orders.length} order{orders.length === 1 ? '' : 's'}</CardTitle>
-            <CardDescription className="text-gray-600">
-              Refunds are made in your Stripe dashboard; mark the order Refunded here afterwards.
-            </CardDescription>
+            <RefundNote />
           </CardHeader>
           <CardContent>
             {loadingOrders ? (
@@ -144,7 +154,7 @@ export default function AdminOrdersPage() {
                             <li key={item.book}>
                               {item.title} × {item.quantity}{' '}
                               <span className="text-gray-500">
-                                ({item.productType === 'physical' ? 'printed' : 'digital'})
+                                ({item.productType === 'physical' ? 'ships' : item.productType === 'video' ? 'video' : 'PDF'})
                               </span>
                             </li>
                           ))}
@@ -161,6 +171,26 @@ export default function AdminOrdersPage() {
                           </div>
                         )}
                       </div>
+
+                      {((order.refundedAmount || 0) > 0 || order.status === 'refunded') && (
+                        <div className="rounded-lg border border-purple-200 bg-purple-50 p-3 text-sm">
+                          <p className="font-medium text-purple-900">
+                            {order.status === 'refunded' ? 'Refunded' : 'Partly refunded'} in Stripe
+                            {order.refundedAmount ? `: ${formatMoney(order.refundedAmount, order.currency)}` : ''}
+                            {order.refundedAt ? ` on ${new Date(order.refundedAt).toLocaleDateString()}` : ''}
+                          </p>
+                          {order.items.filter((item) => item.productType !== 'physical').map((item) => (
+                            <div key={item.book} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-gray-700">
+                              <span>
+                                {item.accessRemovedAt ? `Access removed: ${item.title}` : `Buyer can still open: ${item.title}`}
+                              </span>
+                              <Button size="sm" variant="outline" onClick={() => setAccess(order, item, !!item.accessRemovedAt)} className="bg-white">
+                                {item.accessRemovedAt ? 'Give access back' : 'Remove access'}
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {order.trackingNumber && (
                         <p className="text-sm text-gray-700">
@@ -218,13 +248,7 @@ export default function AdminOrdersPage() {
                               </Button>
                             )}
                             {order.status !== 'refunded' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => confirm('Mark as refunded? Make the refund in Stripe first.') && updateStatus(order, 'refunded')}
-                              >
-                                Mark refunded
-                              </Button>
+                              <CheckRefundButton paymentIntentId={order.stripePaymentIntentId} onFound={fetchOrders} />
                             )}
                           </div>
                         )

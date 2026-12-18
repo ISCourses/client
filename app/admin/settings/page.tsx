@@ -1848,8 +1848,8 @@ export default function AdminSettingsPage() {
               <CardHeader>
                 <CardTitle className="text-gray-900">Shipping</CardTitle>
                 <CardDescription className="text-gray-600">
-                  Applies to printed products. Charged once per order, whatever the quantity. Buyers enter their address on
-                  Stripe&apos;s checkout page.
+                  Used for physical products that don&apos;t have their own shipping price (you can set one on each product).
+                  Charged once per order, whatever the quantity. Buyers enter their address on Stripe&apos;s checkout page.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

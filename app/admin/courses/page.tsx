@@ -83,13 +83,13 @@ export default function AdminCoursesPage() {
   }
 
   const handleDeleteCourse = async (courseId: string) => {
-    if (!confirm('Are you sure you want to delete this course? This action cannot be undone.')) {
+    if (!confirm('Delete this course? This cannot be undone. Members who paid for it will keep their access.')) {
       return
     }
 
     try {
-      await api.delete(`/courses/${courseId}`)
-      toast.success('Course deleted successfully')
+      const response = await api.delete(`/courses/${courseId}`)
+      toast.success(response.data.message)
       fetchCourses()
     } catch (error) {
       console.error('Failed to delete course:', error)

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import AdminSidebar from '@/components/AdminSidebar'
+import RefundNote, { CheckRefundButton } from '@/components/admin/RefundNote'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,6 +35,8 @@ interface Transaction {
     orderId?: string
     paidAt?: string
   }
+  refundDetails?: { refundAmount?: number; refundedAt?: string }
+  accessRemovedAt?: string | null
   createdAt: string
 }
 
@@ -131,6 +134,20 @@ export default function AdminTransactionsPage() {
   const formatAmount = (amount: number, currency: string) => {
     const symbol = currency === 'USD' ? '$' : currency
     return `${symbol}${amount.toFixed(2)}`
+  }
+
+  const isRefunded = (t: Transaction) => t.status === 'refunded' || (t.refundDetails?.refundAmount || 0) > 0
+
+  const setAccess = async (t: Transaction, hasAccess: boolean) => {
+    const course = t.course?.title || 'this course'
+    if (!hasAccess && !confirm(`Remove "${course}" from ${t.user?.name || 'this member'}'s account?`)) return
+    try {
+      const response = await api.put(`/transactions/${t._id}/access`, { hasAccess })
+      toast.success(response.data.message)
+      fetchTransactions()
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to update access')
+    }
   }
 
   const handleFilterChange = (key: string, value: string) => {
@@ -296,6 +313,7 @@ export default function AdminTransactionsPage() {
         <Card>
           <CardHeader>
             <CardTitle>All Transactions</CardTitle>
+            <RefundNote />
           </CardHeader>
           <CardContent>
             {transactions.length === 0 ? (
@@ -327,17 +345,21 @@ export default function AdminTransactionsPage() {
                         </td>
                         <td className="py-3 px-4 text-sm">
                           <div>
-                            <p className="font-medium text-gray-900">{transaction.user.name}</p>
-                            <p className="text-gray-500 text-xs">{transaction.user.email}</p>
+                            <p className="font-medium text-gray-900">{transaction.user?.name || 'Deleted user'}</p>
+                            <p className="text-gray-500 text-xs">{transaction.user?.email}</p>
                           </div>
                         </td>
                         <td className="py-3 px-4 text-sm">
-                          <Link 
-                            href={`/courses/${transaction.course._id}`}
-                            className="text-red-600 hover:underline"
-                          >
-                            {transaction.course.title}
-                          </Link>
+                          {transaction.course ? (
+                            <Link 
+                              href={`/courses/${transaction.course._id}`}
+                              className="text-red-600 hover:underline"
+                            >
+                              {transaction.course.title}
+                            </Link>
+                          ) : (
+                            'Deleted course'
+                          )}
                         </td>
                         <td className="py-3 px-4 text-sm font-semibold text-gray-900">
                           {formatAmount(transaction.amount, transaction.currency)}
@@ -349,6 +371,26 @@ export default function AdminTransactionsPage() {
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(transaction.status)}`}>
                             {transaction.status.charAt(0).toUpperCase() + transaction.status.slice(1)}
                           </span>
+                          {isRefunded(transaction) && (
+                            <div className="mt-2 space-y-1 text-xs text-gray-600">
+                              {transaction.refundDetails?.refundAmount ? (
+                                <p>
+                                  {transaction.status === 'refunded' ? '' : 'Partly refunded: '}
+                                  {formatAmount(transaction.refundDetails.refundAmount, transaction.currency)}
+                                  {transaction.refundDetails.refundedAt &&
+                                    ` on ${new Date(transaction.refundDetails.refundedAt).toLocaleDateString()}`}
+                                </p>
+                              ) : null}
+                              {transaction.accessRemovedAt && <p>Access removed</p>}
+                              <button
+                                type="button"
+                                onClick={() => setAccess(transaction, !!transaction.accessRemovedAt)}
+                                className="whitespace-nowrap font-semibold text-red-600 underline hover:text-red-700"
+                              >
+                                {transaction.accessRemovedAt ? 'Give access back' : 'Remove access to course'}
+                              </button>
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-sm text-gray-500 font-mono text-xs">
                           {transaction.paymentDetails?.transactionId || 'N/A'}
@@ -361,6 +403,13 @@ export default function AdminTransactionsPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
+                          {transaction.status === 'completed' && transaction.paymentProvider === 'stripe' && (
+                            <CheckRefundButton
+                              paymentIntentId={transaction.paymentDetails?.transactionId}
+                              onFound={fetchTransactions}
+                              className="mt-2"
+                            />
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -439,15 +488,15 @@ export default function AdminTransactionsPage() {
                     <div className="bg-gray-50 p-4 rounded-lg space-y-2">
                       <div>
                         <p className="text-xs text-gray-500">Name</p>
-                        <p className="text-sm font-medium text-gray-900">{selectedTransaction.user.name}</p>
+                        <p className="text-sm font-medium text-gray-900">{selectedTransaction.user?.name || 'Deleted user'}</p>
                       </div>
                       <div>
                         <p className="text-xs text-gray-500">Email</p>
-                        <p className="text-sm text-gray-900">{selectedTransaction.user.email}</p>
+                        <p className="text-sm text-gray-900">{selectedTransaction.user?.email}</p>
                       </div>
                       <div>
                         <Link 
-                          href={`/admin/users/${selectedTransaction.user._id}`}
+                          href={`/admin/users/${selectedTransaction.user?._id}`}
                           className="text-sm text-red-600 hover:underline"
                         >
                           View User Profile →
@@ -465,15 +514,15 @@ export default function AdminTransactionsPage() {
                     <div className="bg-gray-50 p-4 rounded-lg space-y-2">
                       <div>
                         <p className="text-xs text-gray-500">Course Title</p>
-                        <p className="text-sm font-medium text-gray-900">{selectedTransaction.course.title}</p>
+                        <p className="text-sm font-medium text-gray-900">{selectedTransaction.course?.title || 'Deleted course'}</p>
                       </div>
                       <div>
                         <p className="text-xs text-gray-500">Course Price</p>
-                        <p className="text-sm text-gray-900">{formatAmount(selectedTransaction.course.price, selectedTransaction.currency)}</p>
+                        <p className="text-sm text-gray-900">{formatAmount(selectedTransaction.course?.price || 0, selectedTransaction.currency)}</p>
                       </div>
                       <div>
                         <Link 
-                          href={`/courses/${selectedTransaction.course._id}`}
+                          href={`/courses/${selectedTransaction.course?._id}`}
                           className="text-sm text-red-600 hover:underline"
                         >
                           View Course →
