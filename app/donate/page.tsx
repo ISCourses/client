@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import api from '@/lib/api'
 import { HoneypotField, TurnstileWidget, useTurnstileSiteKey, HONEYPOT_FIELD } from '@/components/SpamProtection'
 import toast from 'react-hot-toast'
+import { usePublicSettings } from '@/contexts/PublicSettingsContext'
 import { Heart, Loader2, LogIn, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { useAuth } from '@/contexts/AuthContext'
@@ -23,7 +24,8 @@ export default function DonatePage() {
   const [turnstileToken, setTurnstileToken] = useState('')
   const [turnstileReset, setTurnstileReset] = useState(0)
   const turnstileEnabled = !!useTurnstileSiteKey()
-  const [submitted, setSubmitted] = useState(false)
+  const { settings, loading: settingsLoading } = usePublicSettings()
+  const donationsOff = settings?.onlineDonations === false
   const [selectedAmount, setSelectedAmount] = useState<number | 'other'>(25)
   const [customAmount, setCustomAmount] = useState('')
   const [form, setForm] = useState({
@@ -105,15 +107,8 @@ export default function DonatePage() {
         [HONEYPOT_FIELD]: honeypot,
         turnstileToken
       })
-      if (response.data?.url) {
-        // Off to Stripe's secure payment page; it sends the donor back to /donate/thank-you
-        window.location.href = response.data.url
-        return
-      }
-      // Online payments not set up yet: the donation was saved for the team to follow up
-      setSubmitted(true)
-      toast.success('Thank you for your generosity!')
-      setSubmitting(false)
+      // Off to Stripe's secure payment page; it sends the donor back to /donate/thank-you
+      window.location.href = response.data.url
     } catch (err: any) {
       // Each human-check token works once; get a fresh one for the next try
       setTurnstileReset((n) => n + 1)
@@ -140,11 +135,24 @@ export default function DonatePage() {
           </CardHeader>
           <CardContent>
             <MonthlyDonations className="mb-6" />
-            {submitted ? (
+            {settingsLoading ? (
+              <div className="h-64 rounded-lg bg-gray-100 animate-pulse" />
+            ) : donationsOff ? (
               <div className="text-center py-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-2">Thank you!</h2>
+                <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                  Online donations aren&apos;t available right now
+                </h2>
                 <p className="text-gray-600">
-                  Your donation request has been received. Our team will follow up with next steps.
+                  Please check back soon.
+                  {settings?.contactEmail && (
+                    <>
+                      {' '}Questions? Email{' '}
+                      <a href={`mailto:${settings.contactEmail}`} className="text-red-600 underline">
+                        {settings.contactEmail}
+                      </a>
+                      .
+                    </>
+                  )}
                 </p>
               </div>
             ) : (

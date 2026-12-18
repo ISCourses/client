@@ -12,6 +12,8 @@ export type PublicSiteSettings = Record<string, unknown> & {
   navMenu?: unknown
   footerSettings?: unknown
   homepageContent?: Record<string, unknown>
+  /** False while Stripe is switched off */
+  onlineDonations?: boolean
   contactEmail?: string
   contactPhone?: string
   contactAddress?: string
