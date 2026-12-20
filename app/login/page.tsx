@@ -168,6 +168,18 @@ export default function LoginPage() {
                       {errors.password.message}
                     </p>
                   )}
+                  <div className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = nextFromLocation()
+                        router.push(`/forgot-password${next ? `?next=${encodeURIComponent(next)}` : ''}`)
+                      }}
+                      className="text-sm font-semibold text-red-600 hover:text-red-700 underline-offset-4 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                 </div>
 
                 {/* Submit Button */}
