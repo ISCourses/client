@@ -5,12 +5,13 @@ import 'react-quill/dist/quill.snow.css'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { PublicSettingsProvider } from '@/contexts/PublicSettingsContext'
 import { Toaster } from 'react-hot-toast'
+import { DEFAULT_SITE_NAME } from '@/lib/site'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'NOI LMS - Islamic Learning Management System',
-  description: 'A comprehensive Islamic Learning Management System with courses, books, and spiritual growth resources',
+  title: DEFAULT_SITE_NAME,
+  description: 'Nation of Islam courses, books, and resources in Islamic sciences',
 }
 
 export default function RootLayout({

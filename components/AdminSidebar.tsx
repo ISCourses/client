@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { usePublicSettings } from '@/contexts/PublicSettingsContext'
+import { DEFAULT_SITE_NAME } from '@/lib/site'
 import {
   LayoutDashboard,
   BookOpen,
@@ -105,16 +107,17 @@ const menuItems = [
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { logout, user } = useAuth()
+  const siteName = usePublicSettings().settings?.siteName || DEFAULT_SITE_NAME
 
   return (
     <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-200 shadow-sm">
       {/* Header */}
       <div className="flex items-center gap-3 px-6 py-6 border-b border-gray-200">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-700 shadow-lg">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-700 shadow-lg">
           <BookOpen className="h-6 w-6 text-white" />
         </div>
         <div className="flex flex-col">
-          <h2 className="text-lg font-bold text-gray-900">NOI LMS</h2>
+          <h2 className={cn('font-bold text-gray-900', siteName.length > 24 ? 'text-sm leading-tight' : 'text-lg')}>{siteName}</h2>
           <p className="text-xs text-gray-500 font-medium">Admin Panel</p>
         </div>
       </div>

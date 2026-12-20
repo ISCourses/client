@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Send, Loader2, Users, BookOpen, CheckCircle2 } from 'lucide-react'
 import AdminSidebar from '@/components/AdminSidebar'
+import NotificationHistory from '@/components/admin/NotificationHistory'
 import api from '@/lib/api'
 import toast from 'react-hot-toast'
 
@@ -17,7 +18,21 @@ interface User {
   name: string
   email: string
   role: string
+  emailOptOut?: boolean
 }
+
+// What the server says a message would do, shown for confirmation before sending
+interface Preview {
+  count: number
+  unsubscribed: number
+  unconfirmed: number
+  dailyLimit: number // 0 = none
+  sendNow: number // how many fit in today's limit
+  extraDays: number // days needed after today for the rest
+  requestId: string
+}
+
+const people = (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`
 
 interface Course {
   _id: string
@@ -38,6 +53,13 @@ export default function NotificationsPage() {
   const [courses, setCourses] = useState<Course[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [loadingCourses, setLoadingCourses] = useState(false)
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [historyKey, setHistoryKey] = useState(0)
+
+  // Any change means the numbers have to be checked and confirmed again
+  useEffect(() => {
+    setPreview(null)
+  }, [subject, message, recipientType, selectedUsers, selectedCourse])
 
   useEffect(() => {
     if (!loading && (!user || user.role !== 'admin')) {
@@ -89,54 +111,56 @@ export default function NotificationsPage() {
     )
   }
 
-  const handleSend = async () => {
+  const recipients = () => ({
+    recipientType,
+    ...(recipientType === 'selected' ? { userIds: selectedUsers } : {}),
+    ...(recipientType === 'enrolled' ? { courseId: selectedCourse } : {})
+  })
+
+  const handleReview = async () => {
     if (!subject.trim()) {
       toast.error('Subject is required')
       return
     }
-
     if (!message.trim()) {
       toast.error('Message is required')
       return
     }
-
-    if (recipientType === 'selected' && selectedUsers.length === 0) {
-      toast.error('Please select at least one user')
-      return
-    }
-
-    if (recipientType === 'enrolled' && !selectedCourse) {
-      toast.error('Please select a course')
-      return
-    }
-
     setSending(true)
     try {
-      const payload: any = {
+      const response = await api.post('/notifications/preview', recipients())
+      if (!response.data.count) {
+        toast.error('Nobody to send this to. Everyone chosen is unsubscribed or unconfirmed.')
+        return
+      }
+      setPreview({ ...response.data, requestId: crypto.randomUUID() })
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Could not check who this goes to')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const handleSend = async () => {
+    if (!preview) return
+    setSending(true)
+    try {
+      const response = await api.post('/notifications/send', {
         subject,
         message,
-        recipientType
-      }
-
-      if (recipientType === 'selected') {
-        payload.userIds = selectedUsers
-      } else if (recipientType === 'enrolled') {
-        payload.courseId = selectedCourse
-      }
-
-      const response = await api.post('/notifications/send', payload)
-      
-      toast.success(`Notification sent to ${response.data.sent} users!`)
-      
-      // Reset form
+        ...recipients(),
+        requestId: preview.requestId
+      })
+      toast.success(response.data.message)
+      setPreview(null)
       setSubject('')
       setMessage('')
       setSelectedUsers([])
       setSelectedCourse('')
       setRecipientType('all')
+      setHistoryKey((key) => key + 1)
     } catch (error: any) {
-      console.error('Failed to send notification:', error)
-      toast.error(error.response?.data?.message || 'Failed to send notification')
+      toast.error(error.response?.data?.message || 'Could not send. Check your connection and try again.')
     } finally {
       setSending(false)
     }
@@ -260,7 +284,10 @@ export default function NotificationsPage() {
                                 />
                                 <div className="flex-1">
                                   <p className="text-sm font-medium text-gray-900">{user.name}</p>
-                                  <p className="text-xs text-gray-600">{user.email}</p>
+                                  <p className="text-xs text-gray-600">
+                                    {user.email}
+                                    {user.emailOptOut && ' · unsubscribed, will not be emailed'}
+                                  </p>
                                 </div>
                                 <span className="text-xs text-gray-500 capitalize">{user.role}</span>
                               </label>
@@ -300,25 +327,56 @@ export default function NotificationsPage() {
                   </p>
                 </div>
 
-                <Button
-                  onClick={handleSend}
-                  disabled={sending}
-                  className="w-full bg-red-600 text-white hover:bg-red-700"
-                >
-                  {sending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Sending...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4 mr-2" />
-                      Send Notification
-                    </>
-                  )}
-                </Button>
+                {preview ? (
+                  <div role="alert" className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4">
+                    <p className="font-semibold text-gray-900">
+                      Send &ldquo;{subject.trim()}&rdquo; to {people(preview.count)}? This can&apos;t be undone.
+                    </p>
+                    {(preview.unsubscribed > 0 || preview.unconfirmed > 0) && (
+                      <p className="text-sm text-gray-700">
+                        Left out:{' '}
+                        {[
+                          preview.unsubscribed > 0 && `${people(preview.unsubscribed)} unsubscribed`,
+                          preview.unconfirmed > 0 && `${people(preview.unconfirmed)} with an unconfirmed email`
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                        .
+                      </p>
+                    )}
+                    {preview.sendNow < preview.count ? (
+                      <p className="text-sm text-gray-700">
+                        {preview.extraDays > 0
+                          ? `Your limit is ${preview.dailyLimit} announcement emails a day. ${
+                              preview.sendNow > 0 ? `${people(preview.sendNow)} will be emailed now and the rest` : 'They will be emailed'
+                            } automatically over the next ${preview.extraDays === 1 ? 'day' : `${preview.extraDays} days`}.`
+                          : 'Your email provider’s limit was reached, so this will be sent automatically once it allows more.'}
+                      </p>
+                    ) : (
+                      preview.count > 60 && (
+                        <p className="text-sm text-gray-700">This will take about {Math.ceil(preview.count / 60)} minutes.</p>
+                      )
+                    )}
+                    <div className="flex gap-2">
+                      <Button onClick={handleSend} disabled={sending} className="bg-red-600 text-white hover:bg-red-700">
+                        {sending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                        Send to {people(preview.count)}
+                      </Button>
+                      <Button variant="outline" onClick={() => setPreview(null)} disabled={sending}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button onClick={handleReview} disabled={sending} className="w-full bg-red-600 text-white hover:bg-red-700">
+                    {sending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                    Review and send
+                  </Button>
+                )}
               </CardContent>
             </Card>
+
+            <NotificationHistory refreshKey={historyKey} />
           </div>
 
           {/* Sidebar Info */}
@@ -378,7 +436,7 @@ export default function NotificationsPage() {
                   </li>
                   <li className="flex items-start">
                     <CheckCircle2 className="h-4 w-4 mr-2 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Bulk emails are sent in batches</span>
+                    <span>Members can unsubscribe. They still get login codes and order emails</span>
                   </li>
                 </ul>
               </CardContent>

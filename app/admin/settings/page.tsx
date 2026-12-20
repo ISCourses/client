@@ -11,6 +11,7 @@ import { Save, Loader2, Upload, X, Eye, Plus, Trash2, ChevronUp, ChevronDown } f
 import Link from 'next/link'
 import AdminSidebar from '@/components/AdminSidebar'
 import api from '@/lib/api'
+import { DEFAULT_SITE_NAME } from '@/lib/site'
 import toast from 'react-hot-toast'
 import { cmsPagePath } from '@/lib/cms'
 import {
@@ -199,7 +200,7 @@ export default function AdminSettingsPage() {
         },
         emailSettings: {
           fromEmail: data.emailSettings?.fromEmail || '',
-          fromName: data.emailSettings?.fromName || 'NOI LMS'
+          fromName: data.emailSettings?.fromName || DEFAULT_SITE_NAME
         },
         paymentSettings: {
           currency: data.paymentSettings?.currency || 'USD',
@@ -297,7 +298,7 @@ export default function AdminSettingsPage() {
         homepageContent: {
           aboutUs: data.homepageContent?.aboutUs || '',
           contactContent: data.homepageContent?.contactContent || '',
-          heroTitle: data.homepageContent?.heroTitle || 'Welcome to NOI LMS',
+          heroTitle: data.homepageContent?.heroTitle || `Welcome to ${DEFAULT_SITE_NAME}`,
           heroDescription: data.homepageContent?.heroDescription || 'Your gateway to Islamic learning',
           heroImage: data.homepageContent?.heroImage || '',
           carouselSlides: Array.isArray(data.homepageContent?.carouselSlides)
@@ -1621,7 +1622,7 @@ export default function AdminSettingsPage() {
                   <Input
                     value={settings.footerSettings?.copyrightLine || ''}
                     onChange={(e) => updateField('footerSettings.copyrightLine', e.target.value)}
-                    placeholder={`© ${new Date().getFullYear()} ${settings.siteName || 'NOI LMS'}...`}
+                    placeholder={`© ${new Date().getFullYear()} ${settings.siteName || DEFAULT_SITE_NAME}...`}
                     className="bg-white border-gray-300 text-gray-900"
                   />
                 </div>

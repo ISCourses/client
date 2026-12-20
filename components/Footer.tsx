@@ -12,6 +12,7 @@ function XLogo({ className }: { className?: string }) {
   )
 }
 import { usePublicSettings } from '@/contexts/PublicSettingsContext'
+import { DEFAULT_SITE_NAME } from '@/lib/site'
 import {
   DEFAULT_FOOTER_QUICK,
   DEFAULT_FOOTER_SUPPORT,
@@ -72,7 +73,7 @@ export default function Footer() {
   }
 
   const data = settings || {
-    siteName: 'NOI LMS',
+    siteName: DEFAULT_SITE_NAME,
     siteDescription:
       'Empowering learners worldwide with authentic Islamic knowledge, comprehensive courses, and spiritual growth.',
     siteLogo: '',
@@ -83,7 +84,7 @@ export default function Footer() {
     socialMedia: { ...emptySocial }
   }
 
-  const siteName = (data.siteName as string) || 'NOI LMS'
+  const siteName = (data.siteName as string) || DEFAULT_SITE_NAME
   // Falls back to the header logo when no separate footer logo is uploaded
   const footerLogo = ((data.siteFooterLogo || data.siteLogo) as string) || ''
   const siteDescription =

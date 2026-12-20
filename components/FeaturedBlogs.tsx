@@ -101,7 +101,7 @@ export default function FeaturedBlogs() {
                   <div className="flex items-center space-x-4">
                     <div className="flex items-center">
                       <User className="h-4 w-4 mr-1" />
-                      {blog.author.name}
+                      {blog.author?.name}
                     </div>
                     <div className="flex items-center">
                       <Calendar className="h-4 w-4 mr-1" />

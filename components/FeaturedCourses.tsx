@@ -112,7 +112,7 @@ export default function FeaturedCourses() {
                     <p className="text-lg font-bold text-gray-900">
                       {course.price === 0 || !course.price ? 'Free' : `$${course.price.toFixed(2)}`}
                     </p>
-                    <p className="text-xs text-gray-500">by {course.instructor.name}</p>
+                    <p className="text-xs text-gray-500">by {course.instructor?.name || 'Former instructor'}</p>
                   </div>
                   <Link href={`/courses/${course._id}`}>
                     <Button size="sm">View Course</Button>

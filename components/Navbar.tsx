@@ -7,6 +7,7 @@ import { usePublicSettings } from '@/contexts/PublicSettingsContext'
 import { Button } from '@/components/ui/button'
 import { BookOpen, User, LogOut, ChevronDown, Menu, X } from 'lucide-react'
 import CartLink from '@/components/CartLink'
+import { DEFAULT_SITE_NAME } from '@/lib/site'
 import { NavItem, normalizeNavItems } from '@/lib/site-nav'
 import { useEffect, useState } from 'react'
 
@@ -132,7 +133,7 @@ export default function Navbar() {
   }
 
   const logo = settings?.siteLogo || null
-  const siteName = (settings?.siteName as string) || 'NOI LMS'
+  const siteName = (settings?.siteName as string) || DEFAULT_SITE_NAME
   const navItems: NavItem[] = normalizeNavItems(settings?.navMenu)
 
   return (
@@ -146,7 +147,13 @@ export default function Navbar() {
               ) : (
                 <BookOpen className="h-8 w-8 shrink-0 text-red-600" />
               )}
-              <span className="text-xl font-bold text-gray-900">{siteName}</span>
+              <span
+                className={`font-bold text-gray-900 ${
+                  siteName.length > 24 ? 'max-w-[9rem] text-xs leading-tight sm:max-w-[14rem] sm:text-base sm:leading-tight' : 'text-xl'
+                }`}
+              >
+                {siteName}
+              </span>
             </Link>
           </div>
 
