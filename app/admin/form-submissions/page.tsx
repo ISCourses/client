@@ -26,6 +26,9 @@ interface FormSubmission {
   // '' = saved before online payments were set up
   paymentStatus?: '' | 'pending' | 'paid' | 'cancelled' | 'refunded'
   refunds?: { paymentIntentId: string; amount: number; refundedAt: string }[]
+  // Monthly donations: every payment so far, and the latest failed one if it is still unpaid
+  payments?: { invoiceId: string; amount: number; paidAt: string }[]
+  failedPayment?: { amount: number; attempts: number; failedAt: string; nextAttemptAt?: string | null } | null
   amountPaid?: number | null
   paidAt?: string | null
   cancelledAt?: string | null
@@ -85,6 +88,7 @@ export default function FormSubmissionsPage() {
   }
 
   const filtered = submissions.filter((s) => s.type === tab)
+  const failing = submissions.filter((s) => s.failedPayment && s.paymentStatus !== 'cancelled')
 
   if (loading || loadingData) {
     return (
@@ -120,6 +124,14 @@ export default function FormSubmissionsPage() {
 
           <TabsContent value={tab}>
             {tab === 'donate' && <RefundNote donations />}
+            {tab === 'donate' && failing.length > 0 && (
+              <p className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <strong>
+                  {failing.length === 1 ? '1 monthly donation has' : `${failing.length} monthly donations have`} a failed payment:
+                </strong>{' '}
+                {failing.map((s) => `${s.firstName} ${s.lastName}`).join(', ')}
+              </p>
+            )}
             {tab === 'donate' && (
               <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
                 <input
@@ -202,6 +214,34 @@ export default function FormSubmissionsPage() {
                               <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100">Request only (not paid online)</Badge>
                             )}
                           </p>
+                          {s.failedPayment && (
+                            <p className="text-sm text-red-700">
+                              <strong>Payment failed:</strong> ${s.failedPayment.amount.toFixed(2)} on{' '}
+                              {new Date(s.failedPayment.failedAt).toLocaleDateString()}
+                              {s.failedPayment.attempts > 1 && ` (${s.failedPayment.attempts} tries)`}.{' '}
+                              {s.paymentStatus !== 'cancelled' &&
+                                (s.failedPayment.nextAttemptAt
+                                  ? `Stripe will try again on ${new Date(s.failedPayment.nextAttemptAt).toLocaleDateString()}.`
+                                  : 'Stripe has no more tries scheduled.')}
+                            </p>
+                          )}
+                          {!!s.payments?.length && (
+                            <details className="text-sm">
+                              <summary className="cursor-pointer">
+                                <strong>Received so far:</strong> $
+                                {s.payments.reduce((sum, p) => sum + p.amount, 0).toFixed(2)} from {s.payments.length}{' '}
+                                {s.payments.length === 1 ? 'payment' : 'payments'}
+                                {!!s.refunds?.length && ' (before refunds)'}
+                              </summary>
+                              <ul className="mt-1 ml-5 list-disc">
+                                {[...s.payments].reverse().map((p) => (
+                                  <li key={p.invoiceId}>
+                                    {new Date(p.paidAt).toLocaleDateString()}: ${p.amount.toFixed(2)}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                           {s.refunds?.map((r) => (
                             <p key={r.paymentIntentId} className="text-sm text-purple-800">
                               ${r.amount.toFixed(2)} refunded in Stripe on {new Date(r.refundedAt).toLocaleDateString()}
