@@ -109,9 +109,9 @@ export default function AdminBlogsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -126,12 +126,12 @@ export default function AdminBlogsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Blog Management</h1>
               <p className="text-gray-600">Manage all blog posts</p>
@@ -185,7 +185,7 @@ export default function AdminBlogsPage() {
                 </Link>
               </div>
             ) : (
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="text-gray-600">Title</TableHead>
@@ -201,7 +201,7 @@ export default function AdminBlogsPage() {
                 <TableBody>
                   {blogs.map((blog) => (
                     <TableRow key={blog._id} className="border-gray-200">
-                      <TableCell>
+                      <TableCell data-label="Title">
                         <div className="flex items-center space-x-2">
                           <span className="font-medium text-gray-900">{blog.title}</span>
                           {blog.isFeatured && (
@@ -209,11 +209,11 @@ export default function AdminBlogsPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-600">{blog.category}</TableCell>
-                      <TableCell className="text-gray-600">{blog.author?.name || 'Unknown'}</TableCell>
-                      <TableCell className="text-gray-600">{blog.views || 0}</TableCell>
-                      <TableCell className="text-gray-600">{blog.likes?.length || 0}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Category" className="text-gray-600">{blog.category}</TableCell>
+                      <TableCell data-label="Author" className="text-gray-600">{blog.author?.name || 'Unknown'}</TableCell>
+                      <TableCell data-label="Views" className="text-gray-600">{blog.views || 0}</TableCell>
+                      <TableCell data-label="Likes" className="text-gray-600">{blog.likes?.length || 0}</TableCell>
+                      <TableCell data-label="Status">
                         <Badge 
                           variant={blog.isPublished ? 'default' : 'secondary'} 
                           className={blog.isPublished ? 'bg-green-600 text-gray-900' : 'bg-gray-600 text-gray-900'}
@@ -221,10 +221,10 @@ export default function AdminBlogsPage() {
                           {blog.isPublished ? 'Published' : 'Draft'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Created" className="text-gray-600">
                         {new Date(blog.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actions">
                         <div className="flex items-center space-x-2">
                           <Link href={`/admin/blogs/${blog._id}/edit`}>
                             <Button 

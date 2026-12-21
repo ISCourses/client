@@ -12,7 +12,7 @@ function XLogo({ className }: { className?: string }) {
   )
 }
 import { usePublicSettings } from '@/contexts/PublicSettingsContext'
-import { DEFAULT_SITE_NAME } from '@/lib/site'
+import { getSiteName, getVisibleSiteName } from '@/lib/site'
 import {
   DEFAULT_FOOTER_QUICK,
   DEFAULT_FOOTER_SUPPORT,
@@ -73,7 +73,6 @@ export default function Footer() {
   }
 
   const data = settings || {
-    siteName: DEFAULT_SITE_NAME,
     siteDescription:
       'Empowering learners worldwide with authentic Islamic knowledge, comprehensive courses, and spiritual growth.',
     siteLogo: '',
@@ -84,7 +83,8 @@ export default function Footer() {
     socialMedia: { ...emptySocial }
   }
 
-  const siteName = (data.siteName as string) || DEFAULT_SITE_NAME
+  const siteName = getSiteName(data)
+  const visibleName = getVisibleSiteName(data)
   // Falls back to the header logo when no separate footer logo is uploaded
   const footerLogo = ((data.siteFooterLogo || data.siteLogo) as string) || ''
   const siteDescription =
@@ -120,11 +120,11 @@ export default function Footer() {
           <div className="col-span-1 md:col-span-2">
             <div className="flex items-center space-x-2 mb-4">
               {footerLogo ? (
-                <img src={footerLogo} alt="" className="h-8 w-auto max-w-[12rem] shrink-0 object-contain" />
+                <img src={footerLogo} alt={visibleName ? '' : siteName} className="h-8 w-auto max-w-[12rem] shrink-0 object-contain" />
               ) : (
                 <BookOpen className="h-8 w-8 shrink-0 text-red-600" />
               )}
-              <span className="text-xl font-bold">{siteName}</span>
+              {visibleName && <span className="text-xl font-bold">{visibleName}</span>}
             </div>
             <p className="text-gray-300 mb-4 max-w-md">{siteDescription}</p>
             <div className="space-y-2">

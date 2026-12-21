@@ -168,9 +168,9 @@ export default function NotificationsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-96 bg-gray-100 rounded"></div>
@@ -199,10 +199,10 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Send Notifications</h1>
           <p className="text-gray-600">Send email notifications to users</p>
@@ -225,9 +225,9 @@ export default function NotificationsPage() {
                   </label>
                   <Tabs value={recipientType} onValueChange={(value) => setRecipientType(value as any)}>
                     <TabsList className="grid w-full grid-cols-3">
-                      <TabsTrigger value="all">All Users</TabsTrigger>
-                      <TabsTrigger value="enrolled">Enrolled Users</TabsTrigger>
-                      <TabsTrigger value="selected">Selected Users</TabsTrigger>
+                      <TabsTrigger value="all" className="px-1 text-xs sm:px-3 sm:text-sm">All Users</TabsTrigger>
+                      <TabsTrigger value="enrolled" className="px-1 text-xs sm:px-3 sm:text-sm">Enrolled Users</TabsTrigger>
+                      <TabsTrigger value="selected" className="px-1 text-xs sm:px-3 sm:text-sm">Selected Users</TabsTrigger>
                     </TabsList>
                   </Tabs>
                 </div>

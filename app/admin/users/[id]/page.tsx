@@ -98,9 +98,9 @@ export default function UserDetailPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-200 rounded"></div>
@@ -112,9 +112,9 @@ export default function UserDetailPage() {
 
   if (!userDetails) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-gray-600">User not found</p>
@@ -129,10 +129,10 @@ export default function UserDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         {/* Header */}
         <div className="mb-8">
           <Link href="/admin/users">
@@ -167,8 +167,8 @@ export default function UserDetailPage() {
 
                 <div className="space-y-3 pt-4 border-t">
                   <div className="flex items-center space-x-3">
-                    <Mail className="h-4 w-4 text-gray-500" />
-                    <div>
+                    <Mail className="h-4 w-4 shrink-0 text-gray-500" />
+                    <div className="min-w-0 break-words">
                       <p className="text-xs text-gray-500">Email</p>
                       <p className="text-sm text-gray-900">{userDetails.email}</p>
                     </div>

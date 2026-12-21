@@ -91,9 +91,9 @@ export default function ManageQuizzesPage() {
 
   if (loading || loadingData) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -108,10 +108,10 @@ export default function ManageQuizzesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <div className="flex items-center space-x-4 mb-4">
             <Link href={`/admin/courses/${courseId}/edit`}>
@@ -121,7 +121,7 @@ export default function ManageQuizzesPage() {
               </Button>
             </Link>
           </div>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Manage Quizzes</h1>
               <p className="text-gray-600">{course?.title}</p>
@@ -154,7 +154,7 @@ export default function ManageQuizzesPage() {
                 </Link>
               </div>
             ) : (
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="text-gray-600">Title</TableHead>
@@ -169,11 +169,11 @@ export default function ManageQuizzesPage() {
                 <TableBody>
                   {quizzes.map((quiz) => (
                     <TableRow key={quiz._id} className="border-gray-200">
-                      <TableCell className="font-medium text-gray-900">{quiz.title}</TableCell>
-                      <TableCell className="text-gray-600">{quiz.questions.length}</TableCell>
-                      <TableCell className="text-gray-600">{quiz.timeLimit} min</TableCell>
-                      <TableCell className="text-gray-600">{quiz.passingScore}%</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Title" className="font-medium text-gray-900">{quiz.title}</TableCell>
+                      <TableCell data-label="Questions" className="text-gray-600">{quiz.questions.length}</TableCell>
+                      <TableCell data-label="Time Limit" className="text-gray-600">{quiz.timeLimit} min</TableCell>
+                      <TableCell data-label="Passing Score" className="text-gray-600">{quiz.passingScore}%</TableCell>
+                      <TableCell data-label="Status">
                         <Badge 
                           variant={quiz.isPublished ? 'default' : 'secondary'} 
                           className={quiz.isPublished ? 'bg-green-600 text-gray-900' : 'bg-gray-600 text-gray-900'}
@@ -181,10 +181,10 @@ export default function ManageQuizzesPage() {
                           {quiz.isPublished ? 'Published' : 'Draft'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Created" className="text-gray-600">
                         {new Date(quiz.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actions">
                         <div className="flex items-center space-x-2">
                           <Link href={`/admin/courses/${courseId}/quizzes/${quiz._id}/edit`}>
                             <Button size="sm" variant="outline" className="bg-white border-gray-300 text-gray-900 hover:bg-gray-100">

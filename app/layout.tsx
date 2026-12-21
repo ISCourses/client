@@ -5,12 +5,12 @@ import 'react-quill/dist/quill.snow.css'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { PublicSettingsProvider } from '@/contexts/PublicSettingsContext'
 import { Toaster } from 'react-hot-toast'
-import { DEFAULT_SITE_NAME } from '@/lib/site'
+import { SITE_TITLE } from '@/lib/site'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: DEFAULT_SITE_NAME,
+  title: SITE_TITLE,
   description: 'Nation of Islam courses, books, and resources in Islamic sciences',
 }
 

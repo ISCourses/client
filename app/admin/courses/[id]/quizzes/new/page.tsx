@@ -106,9 +106,9 @@ export default function NewQuizPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-96 bg-gray-100 rounded"></div>
@@ -123,10 +123,10 @@ export default function NewQuizPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <div className="flex items-center space-x-4 mb-4">
             <Link href={`/admin/courses/${courseId}/quizzes`}>
@@ -242,7 +242,7 @@ export default function NewQuizPage() {
 
           <Card className="bg-white border-gray-200">
             <CardHeader>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center">
                 <div>
                   <CardTitle className="text-gray-900">Questions</CardTitle>
                   <CardDescription className="text-gray-600">
@@ -263,7 +263,7 @@ export default function NewQuizPage() {
             <CardContent className="space-y-6">
               {fields.map((field, index) => (
                 <div key={field.id} className="p-4 border border-gray-200 rounded-lg bg-gray-50">
-                  <div className="flex justify-between items-center mb-4">
+                  <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center mb-4">
                     <h3 className="text-gray-900 font-medium">Question {index + 1}</h3>
                     {fields.length > 1 && (
                       <Button

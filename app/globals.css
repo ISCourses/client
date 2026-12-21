@@ -190,3 +190,71 @@
   max-width: 100%;
   height: auto;
 }
+
+/* Admin lists on phones and tablets: each row becomes a card, so nothing (especially the action buttons)
+   is hidden off to the side. Labels come from data-label on each cell. */
+@media (max-width: 1023px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tr {
+    padding: 0.75rem 0;
+  }
+  .stack-table td[data-label] {
+    position: relative;
+    min-height: 2rem;
+    padding: 0.375rem 0 0.375rem 7.5rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7rem;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    text-transform: none;
+    color: #6b7280;
+  }
+  .stack-table td[data-label='Title'],
+  .stack-table td[data-label='Name'],
+  .stack-table td[data-label='Select'],
+  .stack-table td[data-label='Actions'] {
+    padding-left: 0;
+  }
+  .stack-table td[data-label='Title'],
+  .stack-table td[data-label='Name'] {
+    font-size: 1rem;
+  }
+  .stack-table td[data-label='Title']::before,
+  .stack-table td[data-label='Name']::before,
+  .stack-table td[data-label='Select']::before,
+  .stack-table td[data-label='Actions']::before {
+    content: none;
+  }
+  .stack-table td[data-label]:empty {
+    display: none;
+  }
+  .stack-table td[data-label='Status'] > div {
+    align-items: flex-start;
+  }
+  /* Buttons wrap onto a second line without the side margin that spaces them in a table */
+  .stack-table td[data-label='Actions'] > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .stack-table td[data-label='Actions'] > div > * {
+    margin-left: 0 !important; /* beats Tailwind's space-x-* */
+  }
+}

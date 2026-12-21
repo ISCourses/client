@@ -72,9 +72,9 @@ export default function AdminCmsPagesList() {
 
   if (loading || loadingList) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse h-8 bg-gray-100 rounded w-1/3 mb-8" />
           <div className="animate-pulse h-64 bg-gray-100 rounded" />
         </div>
@@ -85,9 +85,9 @@ export default function AdminCmsPagesList() {
   if (!user || user.role !== 'admin') return null
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Site pages (CMS)</h1>
@@ -115,7 +115,7 @@ export default function AdminCmsPagesList() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
+            <Table className="stack-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
@@ -134,11 +134,11 @@ export default function AdminCmsPagesList() {
                 ) : (
                   rows.map((r) => (
                     <TableRow key={r._id}>
-                      <TableCell className="font-medium text-gray-900">{r.title}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Title" className="font-medium text-gray-900">{r.title}</TableCell>
+                      <TableCell data-label="Slug / URL">
                         <code className="text-sm text-gray-700">{cmsPagePath(r.slug)}</code>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Status">
                         {r.archived ? (
                           <Badge variant="secondary">Archived</Badge>
                         ) : r.published ? (
@@ -147,7 +147,7 @@ export default function AdminCmsPagesList() {
                           <Badge variant="outline">Draft</Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right space-x-2">
+                      <TableCell data-label="Actions" className="text-right space-x-2">
                         {!r.archived && r.published && (
                           <Button variant="outline" size="sm" asChild>
                             <a href={cmsPagePath(r.slug)} target="_blank" rel="noopener noreferrer">
