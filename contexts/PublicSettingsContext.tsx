@@ -6,6 +6,8 @@ import api from '@/lib/api'
 /** Shape of GET /settings (public) — loose for optional CMS fields */
 export type PublicSiteSettings = Record<string, unknown> & {
   siteName?: string
+  /** False hides the name next to the logo */
+  showSiteName?: boolean
   siteLogo?: string
   siteFooterLogo?: string
   siteDescription?: string

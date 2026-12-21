@@ -83,9 +83,9 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -104,12 +104,12 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
-          <div className="flex justify-between items-start">
+          <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-start">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Dashboard Overview</h1>
               <p className="text-gray-600">Welcome back, {user.name}! Here's what's happening with your platform.</p>
@@ -196,7 +196,7 @@ export default function AdminDashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="text-gray-600">Name</TableHead>
@@ -208,14 +208,14 @@ export default function AdminDashboard() {
                 <TableBody>
                   {stats.recentUsers.map((user) => (
                     <TableRow key={user._id} className="border-gray-200">
-                      <TableCell className="font-medium text-gray-900">{user.name}</TableCell>
-                      <TableCell className="text-gray-600">{user.email}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Name" className="font-medium text-gray-900">{user.name}</TableCell>
+                      <TableCell data-label="Email" className="text-gray-600">{user.email}</TableCell>
+                      <TableCell data-label="Role">
                         <Badge variant={user.role === 'admin' ? 'default' : 'secondary'} className="bg-white text-black">
                           {user.role}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Joined" className="text-gray-600">
                         {new Date(user.createdAt).toLocaleDateString()}
                       </TableCell>
                     </TableRow>
@@ -237,7 +237,7 @@ export default function AdminDashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="text-gray-600">Title</TableHead>
@@ -249,10 +249,10 @@ export default function AdminDashboard() {
                 <TableBody>
                   {stats.recentCourses.map((course) => (
                     <TableRow key={course._id} className="border-gray-200">
-                      <TableCell className="font-medium text-gray-900">{course.title}</TableCell>
-                      <TableCell className="text-gray-600">{course.category}</TableCell>
-                      <TableCell className="text-gray-600">{course.enrolledStudents.length}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Title" className="font-medium text-gray-900">{course.title}</TableCell>
+                      <TableCell data-label="Category" className="text-gray-600">{course.category}</TableCell>
+                      <TableCell data-label="Students" className="text-gray-600">{course.enrolledStudents.length}</TableCell>
+                      <TableCell data-label="Status">
                         <Badge variant={course.isPublished ? 'default' : 'secondary'} className="bg-white text-black">
                           {course.isPublished ? 'Published' : 'Draft'}
                         </Badge>

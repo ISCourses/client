@@ -70,9 +70,9 @@ export default function NewCmsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8 animate-pulse h-96 bg-gray-100 rounded m-8" />
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 animate-pulse h-96 bg-gray-100 rounded m-4 lg:m-8" />
       </div>
     )
   }
@@ -80,9 +80,9 @@ export default function NewCmsPage() {
   if (!user || user.role !== 'admin') return null
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
-      <div className="flex-1 p-8 max-w-4xl">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-4xl">
         <div className="mb-8">
           <Link href="/admin/cms-pages">
             <Button variant="outline" className="mb-4 bg-white border-gray-300 text-gray-900">

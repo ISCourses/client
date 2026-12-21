@@ -287,7 +287,7 @@ export default function CourseDetailPage() {
                 
                 <div className="space-y-2">
                   <p><span className="font-medium">Category:</span> {course.category}</p>
-                  <p><span className="font-medium">Instructor:</span> {course.instructor.name}</p>
+                  <p><span className="font-medium">Instructor:</span> {course.instructor?.name || 'Former instructor'}</p>
                 </div>
               </CardContent>
             </Card>

@@ -170,9 +170,9 @@ export default function AdminTransactionsPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-1/3 mb-8"></div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -187,10 +187,10 @@ export default function AdminTransactionsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Transactions</h1>
           <p className="text-gray-600">Manage and view all payment transactions</p>
@@ -324,7 +324,7 @@ export default function AdminTransactionsPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="stack-table w-full">
                   <thead>
                     <tr className="border-b">
                       <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">Date</th>
@@ -340,16 +340,16 @@ export default function AdminTransactionsPage() {
                   <tbody>
                     {transactions.map((transaction) => (
                       <tr key={transaction._id} className="border-b hover:bg-gray-50">
-                        <td className="py-3 px-4 text-sm text-gray-600">
+                        <td data-label="Date" className="py-3 px-4 text-sm text-gray-600">
                           {formatDate(transaction.createdAt)}
                         </td>
-                        <td className="py-3 px-4 text-sm">
+                        <td data-label="User" className="py-3 px-4 text-sm">
                           <div>
                             <p className="font-medium text-gray-900">{transaction.user?.name || 'Deleted user'}</p>
                             <p className="text-gray-500 text-xs">{transaction.user?.email}</p>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-sm">
+                        <td data-label="Course" className="py-3 px-4 text-sm">
                           {transaction.course ? (
                             <Link 
                               href={`/courses/${transaction.course._id}`}
@@ -361,13 +361,13 @@ export default function AdminTransactionsPage() {
                             'Deleted course'
                           )}
                         </td>
-                        <td className="py-3 px-4 text-sm font-semibold text-gray-900">
+                        <td data-label="Amount" className="py-3 px-4 text-sm font-semibold text-gray-900">
                           {formatAmount(transaction.amount, transaction.currency)}
                         </td>
-                        <td className="py-3 px-4 text-sm text-gray-600 uppercase">
+                        <td data-label="Provider" className="py-3 px-4 text-sm text-gray-600 uppercase">
                           {transaction.paymentProvider}
                         </td>
-                        <td className="py-3 px-4">
+                        <td data-label="Status" className="py-3 px-4">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(transaction.status)}`}>
                             {transaction.status.charAt(0).toUpperCase() + transaction.status.slice(1)}
                           </span>
@@ -392,10 +392,10 @@ export default function AdminTransactionsPage() {
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-sm text-gray-500 font-mono text-xs">
+                        <td data-label="Transaction ID" className="py-3 px-4 text-sm text-gray-500 font-mono text-xs">
                           {transaction.paymentDetails?.transactionId || 'N/A'}
                         </td>
-                        <td className="py-3 px-4">
+                        <td data-label="Actions" className="py-3 px-4">
                           <Button 
                             variant="outline" 
                             size="sm"

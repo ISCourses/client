@@ -1,8 +1,11 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { usePublicSettings } from '@/contexts/PublicSettingsContext'
+import { getSiteName } from '@/lib/site'
 import {
   LayoutDashboard,
   BookOpen,
@@ -11,6 +14,8 @@ import {
   BarChart3,
   Settings,
   LogOut,
+  Menu,
+  X,
   Plus,
   GraduationCap,
   Tag,
@@ -105,16 +110,42 @@ const menuItems = [
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { logout, user } = useAuth()
+  const siteName = getSiteName(usePublicSettings().settings)
 
-  return (
-    <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-200 shadow-sm">
+  // Phones and tablets: the menu slides in over the page
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previous
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const currentTitle = menuItems
+    .filter((item) => pathname === item.url || pathname.startsWith(`${item.url}/`))
+    .sort((a, b) => b.url.length - a.url.length)[0]?.title
+
+  const menu = (
+    <>
       {/* Header */}
-      <div className="flex items-center gap-3 px-6 py-6 border-b border-gray-200">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-700 shadow-lg">
+      <div className="flex items-center gap-3 py-6 pl-6 pr-12 border-b lg:pr-6 border-gray-200">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-700 shadow-lg">
           <BookOpen className="h-6 w-6 text-white" />
         </div>
         <div className="flex flex-col">
-          <h2 className="text-lg font-bold text-gray-900">NOI LMS</h2>
+          <h2 className={cn('font-bold text-gray-900', siteName.length > 24 ? 'text-sm leading-tight' : 'text-lg')}>{siteName}</h2>
           <p className="text-xs text-gray-500 font-medium">Admin Panel</p>
         </div>
       </div>
@@ -193,6 +224,43 @@ export default function AdminSidebar() {
           <span>Logout</span>
         </button>
       </div>
-    </div>
+    </>
+  )
+
+  return (
+    <>
+      <div className="hidden h-screen w-64 shrink-0 flex-col border-r border-gray-200 bg-white shadow-sm lg:flex">{menu}</div>
+
+      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-gray-200 bg-white px-2 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open admin menu"
+          aria-expanded={open}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100"
+        >
+          <Menu className="h-6 w-6" />
+        </button>
+        <span className="truncate font-semibold text-gray-900">{currentTitle || 'Admin Panel'}</span>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setOpen(false)}
+              aria-label="Close admin menu"
+              className="absolute right-1 top-1 z-10 inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            {menu}
+          </div>
+        </div>
+      )}
+    </>
   )
 }

@@ -93,9 +93,9 @@ export default function AdminOrdersPage() {
   if (loading || !user || user.role !== 'admin') return null
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
-      <div className="flex-1 min-w-0 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
@@ -135,7 +135,7 @@ export default function AdminOrdersPage() {
                   return (
                     <div key={order._id} className="py-5 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0 break-words">
                           <p className="font-semibold text-gray-900">
                             #{orderNumber(order)} · {formatMoney(order.total, order.currency)}
                           </p>

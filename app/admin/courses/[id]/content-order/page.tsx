@@ -195,9 +195,9 @@ export default function ContentOrderPage() {
 
   if (loading || loadingData) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -212,10 +212,10 @@ export default function ContentOrderPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <div className="flex items-center space-x-4 mb-4">
             <Link href={`/admin/courses/${courseId}/edit`}>
@@ -225,7 +225,7 @@ export default function ContentOrderPage() {
               </Button>
             </Link>
           </div>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Arrange Course Content</h1>
               <p className="text-gray-600">{course?.title}</p>
@@ -271,7 +271,7 @@ export default function ContentOrderPage() {
                     onDragStart={() => handleDragStart(item.id)}
                     onDragOver={handleDragOver}
                     onDrop={() => handleDrop(item.id)}
-                    className={`flex items-center space-x-4 p-4 border rounded-lg transition-all ${
+                    className={`flex items-center space-x-2 sm:space-x-4 p-3 sm:p-4 border rounded-lg transition-all ${
                       draggedItem === item.id
                         ? 'opacity-50 bg-gray-100'
                         : 'bg-white border-gray-200 hover:border-gray-300 cursor-move'
@@ -289,7 +289,7 @@ export default function ContentOrderPage() {
                       )}
                     </div>
 
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1 break-words">
                       <div className="flex items-center space-x-2">
                         <span className="font-medium text-gray-900">{item.title}</span>
                         <span className={`text-xs px-2 py-1 rounded ${
@@ -308,7 +308,7 @@ export default function ContentOrderPage() {
                     </div>
 
                     <div className="flex-shrink-0 flex items-center space-x-2">
-                      <span className="text-sm text-gray-500">Order: {item.order}</span>
+                      <span className="hidden text-sm text-gray-500 sm:inline">Order: {item.order}</span>
                       <div className="flex flex-col">
                         <button
                           onClick={() => moveItem(index, 'up')}

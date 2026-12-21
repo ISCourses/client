@@ -145,9 +145,9 @@ export default function AdminUsersPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 min-w-0 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -162,10 +162,10 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 min-w-0 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
           <p className="text-gray-600">Manage users and their permissions</p>
@@ -226,7 +226,7 @@ export default function AdminUsersPage() {
                 <p className="text-gray-600 text-lg">No users found</p>
               </div>
             ) : (
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="w-10">
@@ -251,7 +251,7 @@ export default function AdminUsersPage() {
                 <TableBody>
                   {users.map((userData) => (
                     <TableRow key={userData._id} className="border-gray-200">
-                      <TableCell>
+                      <TableCell data-label="Select">
                         <input
                           type="checkbox"
                           checked={selected.has(userData._id)}
@@ -261,8 +261,8 @@ export default function AdminUsersPage() {
                           className="rounded border-gray-300"
                         />
                       </TableCell>
-                      <TableCell className="font-medium text-gray-900">{userData.name}</TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Name" className="font-medium text-gray-900">{userData.name}</TableCell>
+                      <TableCell data-label="Email" className="text-gray-600">
                         <div className="flex flex-wrap items-center gap-2">
                           <span>{userData.email}</span>
                           {isSuspiciousEmail(userData.email) && (
@@ -275,14 +275,14 @@ export default function AdminUsersPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Email status">
                         {userData.emailVerificationPending ? (
                           <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Not verified</Badge>
                         ) : (
                           <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Verified</Badge>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Role">
                         <Badge 
                           variant={userData.role === 'admin' ? 'default' : 'secondary'} 
                           className={userData.role === 'admin' ? 'bg-red-600 text-gray-900' : 'bg-gray-600 text-gray-900'}
@@ -290,11 +290,11 @@ export default function AdminUsersPage() {
                           {userData.role}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-gray-600">{userData.enrolledCourses.length}</TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Courses" className="text-gray-600">{userData.enrolledCourses.length}</TableCell>
+                      <TableCell data-label="Joined" className="text-gray-600">
                         {new Date(userData.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actions">
                         <div className="flex items-center space-x-2">
                           <Link href={`/admin/users/${userData._id}`}>
                             <Button 

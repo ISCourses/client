@@ -11,6 +11,7 @@ import { Save, Loader2, Upload, X, Eye, Plus, Trash2, ChevronUp, ChevronDown } f
 import Link from 'next/link'
 import AdminSidebar from '@/components/AdminSidebar'
 import api from '@/lib/api'
+import { SITE_TITLE } from '@/lib/site'
 import toast from 'react-hot-toast'
 import { cmsPagePath } from '@/lib/cms'
 import {
@@ -23,6 +24,7 @@ import {
 
 interface Settings {
   siteName: string
+  showSiteName: boolean
   siteDescription: string
   siteLogo: string
   siteFooterLogo: string
@@ -181,7 +183,8 @@ export default function AdminSettingsPage() {
       setSecretStatus(data.secretStatus || null)
       // Ensure all nested objects have default values
       setSettings({
-        siteName: data.siteName || '',
+        siteName: (data.siteName || '').trim(),
+        showSiteName: data.showSiteName !== false,
         siteDescription: data.siteDescription || '',
         siteLogo: data.siteLogo || '',
         siteFooterLogo: data.siteFooterLogo || '',
@@ -199,7 +202,7 @@ export default function AdminSettingsPage() {
         },
         emailSettings: {
           fromEmail: data.emailSettings?.fromEmail || '',
-          fromName: data.emailSettings?.fromName || 'NOI LMS'
+          fromName: data.emailSettings?.fromName || SITE_TITLE
         },
         paymentSettings: {
           currency: data.paymentSettings?.currency || 'USD',
@@ -497,9 +500,9 @@ export default function AdminSettingsPage() {
 
   if (loading || loadingSettings) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-96 bg-gray-100 rounded"></div>
@@ -514,17 +517,17 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
           <p className="text-gray-600">Manage your LMS platform settings</p>
         </div>
 
         <Tabs defaultValue="site" className="space-y-6">
-          <TabsList className="flex w-full flex-wrap gap-1">
+          <TabsList className="flex h-auto w-full flex-wrap gap-1">
             <TabsTrigger value="site">Site</TabsTrigger>
             <TabsTrigger value="homepage">Homepage</TabsTrigger>
             <TabsTrigger value="layout">Menus &amp; footer</TabsTrigger>
@@ -554,8 +557,21 @@ export default function AdminSettingsPage() {
                   <Input
                     value={settings.siteName || ''}
                     onChange={(e) => updateField('siteName', e.target.value)}
+                    placeholder={SITE_TITLE}
                     className="bg-white border-gray-300 text-gray-900"
                   />
+                  <label className="mt-2 flex items-center gap-2 text-sm text-gray-900">
+                    <input
+                      type="checkbox"
+                      checked={settings.showSiteName}
+                      onChange={(e) => updateField('showSiteName', e.target.checked)}
+                      className="rounded border-gray-300"
+                    />
+                    Show the name next to the logo in the header and footer
+                  </label>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Emails, the admin menu and the copyright line use the name even when it is hidden here.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
@@ -1621,7 +1637,7 @@ export default function AdminSettingsPage() {
                   <Input
                     value={settings.footerSettings?.copyrightLine || ''}
                     onChange={(e) => updateField('footerSettings.copyrightLine', e.target.value)}
-                    placeholder={`© ${new Date().getFullYear()} ${settings.siteName || 'NOI LMS'}...`}
+                    placeholder={`© ${new Date().getFullYear()} ${settings.siteName || SITE_TITLE}...`}
                     className="bg-white border-gray-300 text-gray-900"
                   />
                 </div>

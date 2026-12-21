@@ -7,8 +7,9 @@ import { usePublicSettings } from '@/contexts/PublicSettingsContext'
 import { Button } from '@/components/ui/button'
 import { BookOpen, User, LogOut, ChevronDown, Menu, X } from 'lucide-react'
 import CartLink from '@/components/CartLink'
+import { getSiteName, getVisibleSiteName } from '@/lib/site'
 import { NavItem, normalizeNavItems } from '@/lib/site-nav'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // A menu link is current when the page is that link or a page under it (e.g. /courses/123 → Courses)
 function isActivePath(pathname: string, href: string) {
@@ -116,11 +117,56 @@ function NavDropdown({ item, pathname }: { item: NavItem; pathname: string }) {
   )
 }
 
+// Measuring before paint avoids a flash of the wrong menu; there is nothing to measure on the server
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+const MIN_FULL_MENU = 768 // phones always get the menu button
+const MIN_GAP = 24 // space kept between the logo, the page links and the account buttons
+const TIGHTER_BY = 16 // how much closer together the links sit in the tight layout (space-x-8 to space-x-4)
+
+type MenuLayout = 'roomy' | 'tight' | 'compact'
+
+// Picks the widest menu that fits on one line: links spaced out, links closer together, or the
+// menu button. Measured rather than tied to a screen size, because the pages and logo are
+// chosen in Admin → Settings.
+function useMenuLayout(ready: boolean) {
+  const row = useRef<HTMLDivElement>(null)
+  const brand = useRef<HTMLDivElement>(null)
+  const links = useRef<HTMLDivElement>(null)
+  const account = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState<MenuLayout>('compact')
+
+  useBeforePaint(() => {
+    const parts = [brand.current, links.current, account.current]
+    const container = row.current
+    if (!ready || !container || parts.some((part) => !part)) return
+    const measure = () => {
+      const saved = Math.max(0, links.current!.children.length - 1) * TIGHTER_BY
+      const measured = parts.reduce((sum, part) => sum + part!.offsetWidth, 0) + MIN_GAP * 2
+      // The tight layout only differs in spacing, so either width can be worked out from the other
+      const roomy = links.current!.dataset.tight === 'true' ? measured + saved : measured
+      const available = container.clientWidth
+      if (window.innerWidth < MIN_FULL_MENU || roomy - saved > available) setLayout('compact')
+      else setLayout(roomy > available ? 'tight' : 'roomy')
+    }
+    measure()
+    // Also runs when the logo loads, someone logs in, or the menu changes
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    parts.forEach((part) => observer.observe(part!))
+    return () => observer.disconnect()
+  }, [ready])
+
+  return { row, brand, links, account, compact: layout === 'compact', tight: layout === 'tight' }
+}
+
 export default function Navbar() {
   const { user, logout } = useAuth()
   const { loading, settings } = usePublicSettings()
   const pathname = usePathname() || '/'
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  const { row, brand, links, account, compact, tight } = useMenuLayout(!loading)
 
   // Close the phone menu after navigating
   useEffect(() => {
@@ -132,25 +178,39 @@ export default function Navbar() {
   }
 
   const logo = settings?.siteLogo || null
-  const siteName = (settings?.siteName as string) || 'NOI LMS'
+  const siteName = getVisibleSiteName(settings)
+  // Kept in the page while hidden so it can still be measured; invisible also means it can't
+  // be clicked, tabbed to or read out
+  const fullMenuPart = `flex w-max shrink-0 items-center whitespace-nowrap ${compact ? 'invisible absolute left-0 top-0' : ''}`
   const navItems: NavItem[] = normalizeNavItems(settings?.navMenu)
 
   return (
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <div className="flex items-center">
-            <Link href="/" className="flex items-center space-x-2">
+        <div
+          ref={row}
+          className={`relative flex h-16 items-center justify-between ${compact ? 'overflow-hidden' : ''}`}
+        >
+          <div ref={brand} className={`flex items-center ${compact ? 'min-w-0' : 'shrink-0'}`}>
+            <Link href="/" aria-label={siteName ? undefined : getSiteName(settings)} className="flex min-w-0 items-center space-x-2">
               {logo ? (
-                <img src={logo} alt="" className="h-8 w-auto max-w-[10rem] shrink-0 object-contain" />
+                <img src={logo} alt="" className={`h-8 w-auto max-w-[10rem] object-contain ${compact ? 'min-w-0' : 'shrink-0'}`} />
               ) : (
                 <BookOpen className="h-8 w-8 shrink-0 text-red-600" />
               )}
-              <span className="text-xl font-bold text-gray-900">{siteName}</span>
+              {siteName && (
+                <span
+                  className={`font-bold text-gray-900 ${
+                    siteName.length > 24 ? 'max-w-[9rem] text-xs leading-tight sm:max-w-[14rem] sm:text-base sm:leading-tight' : 'text-xl'
+                  }`}
+                >
+                  {siteName}
+                </span>
+              )}
             </Link>
           </div>
 
-          <div className="hidden md:flex items-center space-x-8">
+          <div ref={links} data-tight={tight} className={`${fullMenuPart} ${tight ? 'space-x-4' : 'space-x-8'}`}>
             {navItems.map((item) =>
               item.isDropdown && item.children?.length ? (
                 <NavDropdown key={`${item.label}-dropdown`} item={item} pathname={pathname} />
@@ -177,15 +237,15 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Desktop account buttons */}
-          <div className="hidden md:flex items-center space-x-4">
+          {/* Account buttons beside the full menu */}
+          <div ref={account} className={`${fullMenuPart} space-x-4`}>
             <CartLink />
             {user ? (
               <div className="flex items-center space-x-4">
                 <Link href="/profile">
                   <Button variant="ghost" size="sm" className="flex items-center space-x-2">
                     <User className="h-4 w-4" />
-                    <span>{user.name}</span>
+                    <span className="max-w-[10rem] truncate">{user.name}</span>
                   </Button>
                 </Link>
                 <Button variant="outline" size="sm" onClick={logout} className="flex items-center space-x-2">
@@ -207,8 +267,8 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Phone: Sign Up (when logged out) and the menu button */}
-          <div className="flex items-center gap-2 md:hidden">
+          {/* Not enough room: Sign Up (when logged out) and the menu button */}
+          <div className={compact ? 'flex shrink-0 items-center gap-2' : 'hidden'}>
             <CartLink />
             {!user && (
               <Link href="/register">
@@ -229,8 +289,8 @@ export default function Navbar() {
         </div>
       </div>
 
-      {mobileOpen && (
-        <div id="mobile-menu" className="md:hidden border-t border-gray-200 bg-white max-h-[calc(100vh-4rem)] overflow-y-auto">
+      {compact && mobileOpen && (
+        <div id="mobile-menu" className="border-t border-gray-200 bg-white max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="px-4 py-3 space-y-1">
             {navItems.map((item) =>
               item.isDropdown && item.children?.length ? (

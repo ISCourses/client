@@ -114,9 +114,9 @@ export default function EditCmsPage() {
 
   if (loading || loadingPage) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8 animate-pulse h-96 bg-gray-100 rounded m-8" />
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 animate-pulse h-96 bg-gray-100 rounded m-4 lg:m-8" />
       </div>
     )
   }
@@ -125,9 +125,9 @@ export default function EditCmsPage() {
 
   if (page.archived) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <p className="text-gray-700 mb-4">This page is archived and cannot be edited.</p>
           <Link href="/admin/cms-pages">
             <Button variant="outline">Back</Button>
@@ -138,9 +138,9 @@ export default function EditCmsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
-      <div className="flex-1 p-8 max-w-4xl">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-4xl">
         <div className="mb-8">
           <Link href="/admin/cms-pages">
             <Button variant="outline" className="mb-4 bg-white border-gray-300 text-gray-900">

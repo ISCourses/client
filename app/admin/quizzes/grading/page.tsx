@@ -132,9 +132,9 @@ export default function QuizGradingPage() {
 
   if (loading || loadingData) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -149,10 +149,10 @@ export default function QuizGradingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <div className="flex items-center space-x-4 mb-4">
             <Link href="/admin">
@@ -170,7 +170,7 @@ export default function QuizGradingPage() {
           <div className="space-y-6">
             <Card className="bg-white border-gray-200">
               <CardHeader>
-                <div className="flex justify-between items-start">
+                <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-start">
                   <div>
                     <CardTitle className="text-gray-900">{selectedAttempt.quiz.title}</CardTitle>
                     <CardDescription className="text-gray-600">
@@ -208,7 +208,7 @@ export default function QuizGradingPage() {
 
                   return (
                     <div key={question._id} className="border rounded-lg p-4">
-                      <div className="flex justify-between items-start mb-4">
+                      <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-start mb-4">
                         <div className="flex-1">
                           <h5 className="font-medium text-gray-900 mb-2">
                             Question {questionIndex + 1}: {question.question}
@@ -342,7 +342,7 @@ export default function QuizGradingPage() {
                       className="border rounded-lg p-4 hover:bg-gray-50 cursor-pointer"
                       onClick={() => selectAttempt(attempt)}
                     >
-                      <div className="flex justify-between items-start">
+                      <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-start">
                         <div className="flex-1">
                           <h4 className="font-medium text-gray-900">{attempt.quiz.title}</h4>
                           <p className="text-sm text-gray-600 mt-1">

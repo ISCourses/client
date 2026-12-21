@@ -128,9 +128,9 @@ export default function AdminCategoriesPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-100 rounded w-1/3 mb-8"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
@@ -145,12 +145,12 @@ export default function AdminCategoriesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
       
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap gap-3 lg:flex-nowrap justify-between items-center">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Category Management</h1>
               <p className="text-gray-600">Categories used by both courses and products</p>
@@ -295,7 +295,7 @@ export default function AdminCategoriesPage() {
                 <p className="text-gray-600 text-lg">No categories found</p>
               </div>
             ) : (
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow className="border-gray-200">
                     <TableHead className="text-gray-600">Name</TableHead>
@@ -308,16 +308,16 @@ export default function AdminCategoriesPage() {
                 <TableBody>
                   {filteredCategories.map((category) => (
                     <TableRow key={category._id} className="border-gray-200">
-                      <TableCell>
+                      <TableCell data-label="Name">
                         <div className="flex items-center space-x-2">
                           {category.icon && <span>{category.icon}</span>}
                           <span className="font-medium text-gray-900">{category.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Description" className="text-gray-600">
                         {category.description || '-'}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Status">
                         <Badge 
                           variant={category.isActive ? 'default' : 'secondary'} 
                           className={category.isActive ? 'bg-green-600 text-gray-900' : 'bg-gray-600 text-gray-900'}
@@ -325,10 +325,10 @@ export default function AdminCategoriesPage() {
                           {category.isActive ? 'Active' : 'Inactive'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell data-label="Created" className="text-gray-600">
                         {new Date(category.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actions">
                         <div className="flex items-center space-x-2">
                           <Button 
                             size="sm" 

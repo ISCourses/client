@@ -92,9 +92,9 @@ export default function FormSubmissionsPage() {
 
   if (loading || loadingData) {
     return (
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen bg-white flex flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex-1 p-8 animate-pulse h-96 bg-gray-100 rounded m-8" />
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 animate-pulse h-96 bg-gray-100 rounded m-4 lg:m-8" />
       </div>
     )
   }
@@ -102,9 +102,9 @@ export default function FormSubmissionsPage() {
   if (!user || user.role !== 'admin') return null
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
       <AdminSidebar />
-      <div className="flex-1 p-8">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Form submissions</h1>
           <p className="text-gray-600">View contact and donation form responses</p>
@@ -152,8 +152,8 @@ export default function FormSubmissionsPage() {
                 {filtered.map((s) => (
                   <Card key={s._id} className={!s.read ? 'border-red-200 bg-red-50/30' : ''}>
                     <CardHeader className="pb-2">
-                      <div className="flex items-start justify-between">
-                        <div>
+                      <div className="flex flex-wrap gap-3 lg:flex-nowrap items-start justify-between">
+                        <div className="min-w-0 break-words">
                           <CardTitle className="text-lg text-gray-900">
                             {s.firstName} {s.lastName}
                           </CardTitle>
