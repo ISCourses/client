@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
@@ -56,7 +56,8 @@ interface Course {
 
 export default function CourseLearnPage() {
   const params = useParams()
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, refreshUser } = useAuth()
+  const checkedEnrollment = useRef('')
   const router = useRouter()
   const [course, setCourse] = useState<Course | null>(null)
   const [loading, setLoading] = useState(true)
@@ -93,9 +94,10 @@ export default function CourseLearnPage() {
     }
     
     if (course && user) {
-      const isEnrolled = checkEnrollment()
-      if (isEnrolled) {
+      if (isEnrolledIn(user)) {
         fetchProgress()
+      } else {
+        recheckEnrollment()
       }
     }
   }, [course, user, authLoading])
@@ -112,19 +114,26 @@ export default function CourseLearnPage() {
     }
   }
 
-  const checkEnrollment = () => {
-    if (user && course) {
-      const isEnrolled = user.enrolledCourses?.some(
-        enrollment => enrollment.course._id === course._id || enrollment.course === course._id
-      )
-      if (!isEnrolled) {
-        toast.error('You must be enrolled in this course to access learning content')
-        router.push(`/courses/${params.id}`)
-        return false
-      }
-      return true
-    }
-    return false
+  const isEnrolledIn = (member: typeof user) =>
+    !!member?.enrolledCourses?.some(
+      (enrollment) => (enrollment.course?._id || enrollment.course) === course?._id
+    )
+
+  // The saved login details can be out of date (for example right after buying),
+  // so ask the server before turning anyone away
+  const recheckEnrollment = async () => {
+    const key = `${user?.id}:${course?._id}`
+    if (checkedEnrollment.current === key) return
+    checkedEnrollment.current = key
+
+    const latest = await refreshUser()
+    if (isEnrolledIn(latest)) return // the page carries on with the refreshed details
+    toast.error(
+      latest
+        ? 'You must be enrolled in this course to access learning content'
+        : 'We could not check your enrollment. Please refresh the page and try again.'
+    )
+    router.push(`/courses/${params.id}`)
   }
 
   const fetchProgress = async () => {
@@ -150,7 +159,7 @@ export default function CourseLearnPage() {
       console.error('Failed to fetch progress:', error)
       // If progress endpoint fails, try to get from user object
       const enrollment = user.enrolledCourses?.find(
-        enrollment => enrollment.course._id === course._id || enrollment.course === course._id
+        enrollment => (enrollment.course?._id || enrollment.course) === course._id
       )
       if (enrollment) {
         setProgress(enrollment.progress || 0)

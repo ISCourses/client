@@ -21,7 +21,7 @@ interface AuthContextType {
   completeLogin: (token: string, userData: User) => void
   logout: () => void
   updateUser: (userData: Partial<User>) => void
-  refreshUser: () => Promise<void>
+  refreshUser: () => Promise<User | null>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -184,8 +184,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await api.get('/auth/me')
       setUser(response.data.user)
+      return response.data.user as User
     } catch (error) {
       console.error('Failed to refresh user:', error)
+      return null
     }
   }
 
